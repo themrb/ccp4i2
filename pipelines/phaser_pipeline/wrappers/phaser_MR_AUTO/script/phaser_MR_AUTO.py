@@ -203,7 +203,7 @@ class phaser_MR_AUTO(phaser_MR.phaser_MR):
         inputData = self.container.inputData
         try:
             for i in range(len(inputData.ENSEMBLES)):
-                if int(inputData.ENSEMBLES[i].number)>0:
+                if bool(inputData.ENSEMBLES[i].use) and int(inputData.ENSEMBLES[i].number)>0:
                     inputObject.addSEAR_ENSE_NUM(str(inputData.ENSEMBLES[i].label), int(inputData.ENSEMBLES[i].number))
         except:
             self.appendErrorReport(202)

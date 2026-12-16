@@ -89,8 +89,10 @@ class phaser_rnp_pipeline(phaser_pipeline.phaser_pipeline):
                     if hasattr(attr,'isSet') and attr.isSet():
                         setattr(phaserPlugin.container.keywords,attrName,attr)
             phaserPlugin.container.inputData=self.container.inputData
-            phaserPlugin.container.inputData.RESOLUTION_LOW.set(25.0)
-            phaserPlugin.container.inputData.RESOLUTION_HIGH.set(3.0)
+            if not phaserPlugin.container.inputData.RESOLUTION_LOW.isSet():
+                phaserPlugin.container.inputData.RESOLUTION_LOW.set(25.0)
+            if not phaserPlugin.container.inputData.RESOLUTION_HIGH.isSet():
+                phaserPlugin.container.inputData.RESOLUTION_HIGH.set(3.0)
             if F_SIGF is not None: phaserPlugin.container.inputData.F_SIGF=F_SIGF
             
             phaserPlugin.container.inputData.F_SIGF.loadFile()
