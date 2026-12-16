@@ -36,21 +36,29 @@ def metalNotice(structure, makeLink=False, restoreMetalLinks=False):
         return None
     if restoreMetalLinks:
         trial = structure.clone()
+        removed = removeDanglingLinks(trial)
         added = addMetalLinks(trial)
         stillBare = unlinkedMetals(trial)
         parts = []
+        if removed:
+            parts.append('%d LINK record(s) pointed at an atom that is not in the model (left behind when a residue '
+                         'or atom was deleted) and were left out for this run.' % removed)
         if added:
-            parts.append('%d metal ion(s) had no LINK record in the model, so they would have been refined without '
-                         'distance restraints to the atoms around them. LINK records were added for this run '
-                         '(ion: number of links): %s. To stop this, untick "Add LINK records for metal ions that '
-                         'have none".' % (len(added), someOf(added, 8)))
+            parts.append('%d metal ion(s) had no LINK record in the model, or had lost some, so they would have been '
+                         'refined with no or fewer distance restraints to the atoms around them. The missing LINK '
+                         'records were added for this run (ion: number added): %s. To stop this, untick "Add LINK '
+                         'records for metal ions that have none".' % (len(added), someOf(added, 8)))
         if stillBare:
             parts.append('%d metal ion(s) have no LINK record and no atom close enough in the same copy of the '
                          'molecule to link to (%s), so they are refined without distance restraints.'
                          % (len(stillBare), someOf(stillBare)))
         return ' '.join(parts) if parts else None
     unlinked = unlinkedMetals(structure)
+    dangling = len(danglingLinks(structure))
     if not unlinked:
+        if dangling:
+            return ('%d LINK record(s) point at an atom that is not in the model (left behind when a residue or '
+                    'atom was deleted).' % dangling)
         return None
     return ('%d metal ion(s) have no LINK record in the model (%s). Distance restraints to the atoms '
             'around a metal are only added for metals that have LINK records, so these will be refined '
@@ -93,14 +101,52 @@ def metalAtomKeys(structure):
     return linked
 
 
-def addMetalLinks(structure):
-    """Add LINK records from each metal ion that has none to the atoms bound to it.
+def danglingLinks(structure):
+    """LINK records with an atom that is not in the model (left behind when a residue or
+    atom is deleted in a model-building program). Returns their positions in
+    structure.connections."""
+    model = structure[0]
+    dangling = []
+    for index, connection in enumerate(structure.connections):
+        if connection.type == gemmi.ConnectionType.Hydrog:
+            continue
+        if model.find_cra(connection.partner1).atom is None or model.find_cra(connection.partner2).atom is None:
+            dangling.append(index)
+    return dangling
 
-    Only metals with no LINK record at all are touched, and only contacts inside the
-    same copy of the molecule (no symmetry mates). Returns one line of text per metal.
+
+def removeDanglingLinks(structure):
+    """Remove LINK records with a missing atom. Returns how many were removed."""
+    doomed = danglingLinks(structure)
+    for index in reversed(doomed):
+        del structure.connections[index]
+    return len(doomed)
+
+
+def linkedPairs(structure):
+    """Atom pairs that already have a LINK record, as a set of two-atom frozensets."""
+    model = structure[0]
+    pairs = set()
+    for connection in structure.connections:
+        a = model.find_cra(connection.partner1)
+        b = model.find_cra(connection.partner2)
+        if a.atom is None or b.atom is None:
+            continue
+        pairs.add(frozenset(((a.chain.name, str(a.residue.seqid), a.atom.name, a.atom.altloc),
+                             (b.chain.name, str(b.residue.seqid), b.atom.name, b.atom.altloc))))
+    return pairs
+
+
+def addMetalLinks(structure):
+    """Add the LINK records that are missing between each metal ion and the atoms bound to it.
+
+    A metal with no LINK record gets all of them; a metal that has lost some (a model-building
+    program can drop part of them when a neighbouring residue is deleted) gets the missing ones.
+    Only contacts inside the same copy of the molecule are used (no symmetry mates), and never
+    atoms of the metal's own residue. Returns one line of text per metal that gained links.
     """
     model = structure[0]
-    linked = metalAtomKeys(structure)
+    linked = linkedPairs(structure)
     search = gemmi.NeighborSearch(model, structure.cell, 4.0).populate()
     added = []
     serial = 0
@@ -109,8 +155,7 @@ def addMetalLinks(structure):
             for atom in residue:
                 if not atom.element.is_metal:
                     continue
-                if (chain.name, str(residue.seqid), atom.name, atom.altloc) in linked:
-                    continue
+                metalKey = (chain.name, str(residue.seqid), atom.name, atom.altloc)
                 reach = METAL_REACH.get(atom.element.name.upper(), METAL_REACH_DEFAULT)
                 count = 0
                 for mark in search.find_atoms(atom.pos, atom.altloc, radius=reach):
@@ -125,6 +170,10 @@ def addMetalLinks(structure):
                         continue
                     if cra.atom.pos.dist(atom.pos) > reach:
                         continue
+                    pair = frozenset((metalKey, (cra.chain.name, str(cra.residue.seqid), other.name, other.altloc)))
+                    if pair in linked:
+                        continue
+                    linked.add(pair)
                     connection = gemmi.Connection()
                     serial += 1
                     connection.name = 'metalc_i2_%d' % serial
@@ -141,15 +190,21 @@ def addMetalLinks(structure):
 
 
 def writeWithMetalLinks(pathIn, pathOut):
-    """Write a copy of the model with LINK records added for metals that have none.
+    """Write a copy of the model with its metal LINK records put in order: records with a
+    missing atom removed, and the missing links between metal ions and the atoms bound to
+    them added.
 
-    The copy keeps the format of pathOut's extension (.pdb or .cif). Returns the list
-    from addMetalLinks; nothing is written when it is empty.
+    The copy keeps the format of pathOut's extension (.pdb or .cif). Returns the list from
+    addMetalLinks, with a first line about removed records if any were removed; nothing is
+    written when there was nothing to change.
     """
     structure = gemmi.read_structure(str(pathIn))
     if len(structure) == 0:
         return []
+    removed = removeDanglingLinks(structure)
     added = addMetalLinks(structure)
+    if removed:
+        added.insert(0, '%d LINK record(s) with a missing atom removed' % removed)
     if added:
         if str(pathOut).lower().endswith(('.cif', '.mmcif')):
             structure.make_mmcif_document().write_file(str(pathOut))

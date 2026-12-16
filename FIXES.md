@@ -83,6 +83,16 @@ Coot 1
 - Every model saved in the session is registered, newest first; saves made
   before a crash are kept and the job is not marked failed.
 - The report lists what was registered, or says nothing was saved.
+- Coot's automatic backups (one before each change) are kept in the job
+  folder (`coot-backup/`). If changes were made after the last save, or
+  nothing was saved, or Coot crashed, the newest backup is registered as an
+  extra output, `recovered-from-coot-backup`, listed last and labelled. The
+  Coot that CCP4 9 ships closes without asking about unsaved changes.
+- Coot's "Save Mol to CCP4i2" button is switched on (Coot 1.1.12 and later)
+  and what it saves is picked up. Ctrl-S also saves into the job. File >
+  Save Coordinates can save elsewhere, where CCP4i2 does not look.
+- If Coot 1 hangs the first time it is opened after logging in (reported on
+  macOS Tahoe with the Coot in CCP4 9), force-quit it and open it again.
 
 Phaser
 - New task "Split an antibody Fab at the elbow" (bioinformatics list) writes variable and
@@ -97,8 +107,10 @@ Refmac
 - Restraints tab, under "Advanced Options": "Add LINK records for metal ions
   that have none, so that they are restrained" (on; hidden when "Detect and
   apply covalent linkages" is ticked). Metal ions with no LINK record are
-  otherwise refined without distance restraints. The note names each ion
-  that was linked. Untick to stop it.
+  otherwise refined without distance restraints. Ions that have lost only
+  some of their links get the missing ones back (Coot can drop part of them
+  when a neighbouring residue is deleted), and LINK records left pointing at
+  a deleted atom are left out. The note names each ion. Untick to stop it.
 - Parameterisation tab, rigid body: "Antibody Fabs: split each at the elbow
   into two rigid bodies automatically" makes one rigid group per Fab half
   and one per other chain; the group table is then not used.
