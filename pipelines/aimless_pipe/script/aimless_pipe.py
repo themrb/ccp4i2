@@ -47,6 +47,7 @@ class aimless_pipe(CPluginScript):
          return
 
       self.fatalError = None
+      self.disastermessage = None
 
       self.aimless1xml = None
       self.phaser_analysisxml = None
@@ -214,7 +215,10 @@ class aimless_pipe(CPluginScript):
             else:
                 # 2nd or only run
                 if self.AUTOCUTOFF and self.highrescutoff > 0.0:
-                    # set 'RESOLUTION_RANGE' from 1st run
+                    # keep any input low resolution limit, then set the high limit from 1st run
+                    self.aimless.container.controlParameters.copyData (\
+                      self.container.controlParameters,
+                      ['RESOLUTION_RANGE'])
                     self.aimless.container.controlParameters.RESOLUTION_RANGE.end.set(self.highrescutoff)
                 else:
                     self.aimless.container.controlParameters.copyData (\
