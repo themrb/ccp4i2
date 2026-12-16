@@ -102,13 +102,25 @@ class prosmart_refmac_report(Report):
         if refmacReportNode0 is not None:
             refmacReport = refmac_report.refmac_report(xmlnode=refmacReportNode0, jobStatus='nooutput', jobInfo=self.jobInfo)
 
+        # With "Add waters", a finished job holds both the first refinement (RefmacWeight) and the
+        # refinement after adding waters (refmacPostCoot). The first keeps its own summary table and
+        # graph here; the detailed analysis further down describes the final model, i.e. the
+        # refinement after adding waters. Without "Add waters" nothing changes.
+        refmacDetailReport = refmacReport
+        firstGraphTag = "RefmacInProgress"
+        if not self.jobStatus.lower().count('running'):
+            postCootNodes = xmlnode.findall('.//refmacPostCoot/REFMAC')
+            if len(postCootNodes) > 0 and len(xmlnode.findall('.//RefmacWeight/REFMAC')) > 0:
+                refmacDetailReport = refmac_report.refmac_report(xmlnode=postCootNodes[0], jobStatus='nooutput', jobInfo=self.jobInfo)
+                firstGraphTag = "RefmacWeight/REFMAC"
+
         topElementsDiv = summaryFold.addDiv(style='width:800px; height:270px;overflow:auto;')
         if refmacReport is not None and not self.jobStatus.lower().count('running'):
             refmacReport.addScrollableDownloadableTable1(parent=topElementsDiv)
         else:
             self.addProgressTable(topElementsDiv, xmlnode)
 
-        self.addProgressGraph(topElementsDiv, xmlnode)
+        self.addProgressGraph(topElementsDiv, xmlnode, tag=firstGraphTag)
 
         try:
             cootAddWatersNode = xmlnode.findall('.//CootAddWaters')[0]
@@ -118,7 +130,7 @@ class prosmart_refmac_report(Report):
         except:
             pass
 
-        if refmacReport is not None: refmacReport.addTwinningAnalysis(self)
+        if refmacDetailReport is not None: refmacDetailReport.addTwinningAnalysis(self)
 
         refmacWeights = xmlnode.findall('.//RefmacWeight')
         if len(refmacWeights) > 1:
@@ -126,7 +138,7 @@ class prosmart_refmac_report(Report):
 
         if not self.jobStatus.lower().count('running'):
             clearingDiv = self.addDiv(style="clear:both;")
-            refmacReport.addTables(parent=self)
+            refmacDetailReport.addTables(parent=self)
             if self.jobStatus.lower() != 'subjob':
                 objectMap = {}
                 #Use DICTOUT or DICTIN if they have been harvested to define monomer geometry in pictures
@@ -134,10 +146,10 @@ class prosmart_refmac_report(Report):
                     objectMap['DICT'] = 'DICTOUT'
                 elif self.jobInfo['filenames'].get('DICT', None) is not None:
                     objectMap['DICT'] = 'DICT'
-                refmacReport.addRefinementPictures(jobInfo=self.jobInfo, parent=self, objectNameMap=objectMap)
-            refmacReport.addSymmetryAnalysis(self)
-            refmacReport.addOutlierAnalysis(self)
-            refmacReport.addSmartieGraphs(self)
+                refmacDetailReport.addRefinementPictures(jobInfo=self.jobInfo, parent=self, objectNameMap=objectMap)
+            refmacDetailReport.addSymmetryAnalysis(self)
+            refmacDetailReport.addOutlierAnalysis(self)
+            refmacDetailReport.addSmartieGraphs(self)
             self.addDiv(style="clear:both;")
 
             try:
@@ -289,7 +301,10 @@ class prosmart_refmac_report(Report):
             messageDiv = topDiv.addDiv(style='border:0px solid magenta; width:400px; float: left;')
             messageDiv.append(cleaner.clean_html(verdictNodes[0].findall("verdict_message")[0].text))
 
-            RFreeNode = xmlnode.findall('.//RefmacWeight/REFMAC/Overall_stats/stats_vs_cycle/new_cycle[last()]/r_free')
+            # the final R-free is that of the refinement after adding waters, if there was one
+            RFreeNode = xmlnode.findall('.//refmacPostCoot/REFMAC/Overall_stats/stats_vs_cycle/new_cycle[last()]/r_free')
+            if len(RFreeNode) == 0:
+                RFreeNode = xmlnode.findall('.//RefmacWeight/REFMAC/Overall_stats/stats_vs_cycle/new_cycle[last()]/r_free')
             final_rfree = 'NA'
             if len(RFreeNode)>0: final_rfree = RFreeNode[0].text
             ClashNode = xmlnode.findall('.//Validation/Molprobity/Summary/Clashscore')

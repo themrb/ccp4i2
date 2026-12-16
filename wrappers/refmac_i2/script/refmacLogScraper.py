@@ -75,7 +75,11 @@ class logScraper(object):
                 self._currentBlockHandler = None
             else:
                 #print 'Parsing line',line
-                self._currentBlockHandler['parseFunction'](line)
+                # A line that does not parse is skipped: it must not stop the scrape (and so fail the job)
+                try:
+                    self._currentBlockHandler['parseFunction'](line)
+                except Exception as err:
+                    print('refmac logScraper: skipped a line that could not be parsed:', repr(line), err)
             return
                 
         for blockHandler in self.blockHandlers:
