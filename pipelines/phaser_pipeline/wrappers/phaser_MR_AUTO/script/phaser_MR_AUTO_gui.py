@@ -130,7 +130,7 @@ class phaser_MR_AUTO_gui(CTaskWidget):
         while len(elements) > 0:
             elements.remove(elements[-1])
         if self.container.inputData.SOLIN.isSet():
-            with open(str(self.container.inputData.SOLIN.fullPath),'r') as file:
+            with open(str(self.container.inputData.SOLIN.fullPath),'rb') as file:
                 import phaser
                 resultObject = pickle.load(file)
                 for solution in resultObject:
@@ -159,7 +159,7 @@ class phaser_MR_AUTO_gui(CTaskWidget):
         while len(elements) > 0:
             elements.remove(elements[-1])
         if self.container.inputData.RFILEIN.isSet():
-            with open(str(self.container.inputData.RFILEIN.fullPath),'r') as file:
+            with open(str(self.container.inputData.RFILEIN.fullPath),'rb') as file:
                 import phaser
                 resultObject = pickle.load(file)
                 for solution in resultObject:

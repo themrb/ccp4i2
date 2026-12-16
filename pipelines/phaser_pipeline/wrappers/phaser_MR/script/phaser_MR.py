@@ -111,7 +111,7 @@ class phaser_MR(CPluginScript):
                         if type(parameterObject) == CCP4Data.CString:
                             # the following functions expect the argument to be a tuple of floats that is converted to scitbx::vec3<floatType>
                             if parameterName in ['ROTA_EULE', 'TNCS_TRAN_VECT', 'TNCS_ROTA_ANGL', 'TRAN_STAR', 'TRAN_END']:
-                                vec3 = tuple((float(i) for i in re.split(r',\s*|\s*',str(parameterObject).strip())))
+                                vec3 = tuple((float(i) for i in re.split(r'[,\s]+',str(parameterObject).strip())))
                                 setterEval = 'inputObject.'+setterName+'({})'.format(vec3)
                             else:
                                 setterEval = 'inputObject.'+setterName+'("'+str(parameterObject)+'")'
@@ -217,7 +217,7 @@ class phaser_MR(CPluginScript):
         if inp.MODE_TY == "MR_FTF":
             try: 
                 if inp.RFILEIN.isSet() and len(inp.USINGSOLELEMENTS) > 0:
-                    with open(str(self.container.inputData.RFILEIN.fullPath),'r') as rf_file:
+                    with open(str(self.container.inputData.RFILEIN.fullPath),'rb') as rf_file:
                         import pickle
                         loadrf = pickle.load(rf_file)
                         import phaser_ext
@@ -233,7 +233,7 @@ class phaser_MR(CPluginScript):
             try:
                 #Solutions for elements of the Ensemblelist provided by the user
                 if inp.SOLIN.isSet() and len(inp.USINGSOLELEMENTS) > 0:
-                    with open(str(self.container.inputData.SOLIN.fullPath),'r') as file:
+                    with open(str(self.container.inputData.SOLIN.fullPath),'rb') as file:
                         import pickle
                         solutionsObject = pickle.load(file)
                         import phaser_ext
