@@ -107,8 +107,10 @@ fetch() {
 selftest() {
   PY="$CCP4DIR/bin/ccp4-python"
   [ -x "$PY" ] || { say "Self-test: skipped (no ccp4-python in $CCP4DIR/bin)."; return 0; }
-  OUT=$( ( [ -f "$CCP4DIR/bin/ccp4.setup-sh" ] && . "$CCP4DIR/bin/ccp4.setup-sh" >/dev/null 2>&1
-           cd "$INSTALLED" && "$PY" - "$INSTALLED" <<'PYEOF'
+  TESTDIR=$(mktemp -d "${TMPDIR:-/tmp}/ccp4i2-selftest.XXXXXX") || { say "Self-test: skipped (no temporary folder)."; return 0; }
+  # The test program is written to a file first: old versions of bash (the one on
+  # every Mac) cannot hold it inside a command substitution.
+  cat > "$TESTDIR/selftest.py" <<'PYEOF'
 import sys, os
 top = sys.argv[1]
 sys.path.insert(0, top)
@@ -137,9 +139,11 @@ try:
 except Exception as e:
     print('new Fab task: could not be checked from Terminal (%s); look for "Split an antibody Fab" in the task list' % type(e).__name__)
 PYEOF
-         ) 2>&1 )
-  say "$OUT" | tail -12 | sed 's/^/  self-test: /'
-  case "$OUT" in *REQUIRED-OK*) return 0 ;; *) return 1 ;; esac
+  if [ -f "$CCP4DIR/bin/ccp4.setup-sh" ]; then . "$CCP4DIR/bin/ccp4.setup-sh" >/dev/null 2>&1; fi
+  "$PY" "$TESTDIR/selftest.py" "$INSTALLED" > "$TESTDIR/out.txt" 2>&1
+  tail -12 "$TESTDIR/out.txt" | sed 's/^/  self-test: /'
+  if grep -q "REQUIRED-OK" "$TESTDIR/out.txt"; then rm -rf "$TESTDIR"; return 0; fi
+  rm -rf "$TESTDIR"; return 1
 }
 
 # Put the original back; the working copy moves to $REPO and is kept.
@@ -159,11 +163,11 @@ say "CCP4 folder:          $CCP4DIR"
 say "CCP4i2 folder:        $INSTALLED"
 say "CCP4i2 version:       $HAVE   (fixes to use: ${BRANCH:-none for this version})"
 say "Fixes installed now:  $FIXED"
-say "Original kept at:     $( [ -d "$ORIGINAL" ] && echo "$ORIGINAL" || echo "(no copy yet)" )"
-say "Working copy:         $( [ -d "$WC" ] && echo "$WC" || echo "(not downloaded yet)" )   shortcut: $REPO"
+say "Original kept at:     $( [ -d "$ORIGINAL" ] && echo "$ORIGINAL" || echo "no copy yet" )"
+say "Working copy:         $( [ -d "$WC" ] && echo "$WC" || echo "not downloaded yet" )   shortcut: $REPO"
 say "git available:        $( havegit && echo yes || echo no )"
 say "Project database:     $( [ -f "$DB" ] && echo "$DB" || echo "not found at $DB" )"
-say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || echo "not without the Mac login password (the installer will ask)" )"
+say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || echo "not without the Mac login password - the installer will ask" )"
 COOT=$(ls "$CCP4DIR"/bin/coot-1 "$CCP4DIR"/libexec/coot-1 "$CCP4DIR"/coot_py3/bin/coot-1 /opt/homebrew/bin/coot 2>/dev/null | tr '\n' ' ')
 say "Coot 1 found at:      ${COOT:-nowhere looked}"
 say "Computer:             $(uname -sm)"
