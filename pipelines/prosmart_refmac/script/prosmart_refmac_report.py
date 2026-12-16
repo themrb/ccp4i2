@@ -68,6 +68,15 @@ class prosmart_refmac_report(Report):
             prosmartFold.append('<span style="font-size:110%">HTML Results will be displayed in browser </span>')
             prosmartFold.append('<a href="job_1/ProSMART_Results.html">Open Results</a>')
 
+        #Notes on the input model, if any (utils/refine_checks.py)
+        modelNoticeNodes = xmlnode.findall('.//ModelNotice')
+        if len(modelNoticeNodes)>0:
+            noticeFold = self.addFold(label='Notes on the input model', initiallyOpen=True,brief='Notes')
+            noticeFoldDiv = noticeFold.addDiv()
+            for modelNoticeNode in modelNoticeNodes:
+                noticeFoldDiv.addText(text = modelNoticeNode.text)
+                noticeFoldDiv.append('<br/>')
+
         #ERRORLINES if any
         errorLineNodes = xmlnode.findall('.//ErrorLine')
         if len(errorLineNodes)>0:
