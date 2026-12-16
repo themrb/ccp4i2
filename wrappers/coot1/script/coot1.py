@@ -1,17 +1,48 @@
 from os import environ
 from pathlib import Path
+from shutil import which
 from sys import platform
 from core.CCP4PluginScript import CPluginScript
 from core.CCP4ModelData import CPdbDataFile
 
 
 def coot1Command():
-    ccp4 = Path(environ["CCP4"])
-    if platform == "win32":
-        return str(ccp4 / ".." / "WinCoot1" / "wincoot.bat")
-    if platform == "darwin":
-        return str(ccp4 / "libexec" / "coot-1")
-    return str(ccp4 / "coot_py3" / "bin" / "coot-1")
+    # PATH first, then the fixed locations used before version 2.7.0, then the
+    # bare name so the usual "executable not found" error and the Preferences
+    # lookup apply instead of a command of None.
+    found = which("coot-1")
+    if found:
+        return found
+    ccp4 = environ.get("CCP4")
+    if ccp4:
+        if platform == "win32":
+            candidate = Path(ccp4, "..", "WinCoot1", "wincoot.bat")
+        elif platform == "darwin":
+            candidate = Path(ccp4, "libexec", "coot-1")
+        else:
+            candidate = Path(ccp4, "coot_py3", "bin", "coot-1")
+        if candidate.is_file():
+            return str(candidate)
+    return "coot-1"
+
+
+def hasAtoms(path):
+    # False for a file that is not a model: a restraint dictionary, an empty
+    # file or one that cannot be read as coordinates.
+    try:
+        import gemmi
+    except ImportError:
+        return True
+    try:
+        structure = gemmi.read_structure(str(path))
+        for model in structure:
+            for chain in model:
+                for residue in chain:
+                    if len(residue) > 0:
+                        return True
+    except Exception:
+        pass
+    return False
 
 
 class coot1(CPluginScript):
@@ -50,6 +81,11 @@ class coot1(CPluginScript):
                     f"imap = coot.read_mtz({str(path)!r}, 'F', 'PHI', '', False, True)"
                 )
                 script.append("coot.set_map_colour(imap, 0.75, 0.9, 0.75)")
+        # Coot 1 keeps the symmetry switch only in its state script, which is
+        # not run here (--no-state-script), so it is off at every start.
+        controlParameters = getattr(self.container, "controlParameters", None)
+        if controlParameters is not None and controlParameters.SHOW_SYMMETRY:
+            script.append("coot.set_show_symmetry_master(1)")
         scriptPath = Path(self.getWorkDirectory(), "coot_script.py")
         with scriptPath.open("w", encoding="utf-8") as stream:
             stream.write("\n".join(script))
@@ -90,6 +126,9 @@ class coot1(CPluginScript):
             ("*.pdb", CPdbDataFile.CONTENT_FLAG_PDB),
         ]:
             for path in workDir.glob(pattern):
+                if not hasAtoms(path):
+                    print(f"Coot 1: not registering {path.name} as a model (no atoms could be read from it)")
+                    continue
                 found.append((path.stat().st_mtime, path, contentFlag))
         # Newest save first: follow-on tasks take the first file as their default
         found.sort(key=lambda item: item[0], reverse=True)
