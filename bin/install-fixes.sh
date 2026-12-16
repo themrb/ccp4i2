@@ -174,6 +174,18 @@ say "Project database:     $( [ -f "$DB" ] && echo "$DB" || echo "not found at $
 say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || echo "not without the Mac login password - the installer will ask" )"
 COOT=$(ls "$HOME"/coot-build/bin/coot-1 "$CCP4DIR"/bin/coot-1 "$CCP4DIR"/libexec/coot-1 "$CCP4DIR"/coot_py3/bin/coot-1 /opt/homebrew/bin/coot 2>/dev/null | tr '\n' ' ')
 say "Coot 1 found at:      ${COOT:-nowhere looked}"
+# which version each one is (Coot answers this without opening a window);
+# one that does not answer within 20 seconds is stopped
+VFILE=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/coot-version.$$")
+for c in $COOT; do
+  "$c" --version > "$VFILE" 2>/dev/null &
+  P=$!; N=0
+  while kill -0 "$P" 2>/dev/null && [ "$N" -lt "${COOT_VERSION_WAIT:-20}" ]; do sleep 1; N=$((N+1)); done
+  kill "$P" 2>/dev/null; wait "$P" 2>/dev/null
+  V=$(grep -i -m 1 '[0-9]\.[0-9]' "$VFILE" 2>/dev/null | cut -c1-70)
+  say "    $c: ${V:-version not given}"
+done
+rm -f "$VFILE"
 say "Computer:             $(uname -sm)"
 BASE="$INSTALLED"; [ -d "$ORIGINAL" ] && BASE="$ORIGINAL"
 EDITED=$(find "$BASE" -name '*.py' -newer "$BASE/VERSION" 2>/dev/null | head -16)
