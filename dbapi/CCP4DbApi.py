@@ -2928,6 +2928,7 @@ TaskTitle TEXT );''')
         com = "INSERT INTO Jobs (JobID,ProjectID,parentJobId,JobNumber,userAgent,TaskName,JobTitle,CreationTime,Status,UserId) VALUES (?,?,?,?,?,?,?,?,?,?)"
       self.execute(com,args)
       self.commit()
+      self.__dict__.setdefault('_jobsAnnounced', set()).add(jobId)
       self.jobCreated.emit({'jobId':jobId,'projectId':projectId,'parentJobId':parentJobId})
 
       # Must commit before emiting! And better to signal job creation
@@ -5225,6 +5226,22 @@ TaskTitle TEXT );''')
           self.considerUpdatingFollowFrom(projectId,jobId)
 
       return finishedJobs
+
+    def getRecentlyCreatedJobs(self,after=0.0):
+      # Jobs prepared (Pending or Queued) by another process, such as "i2run --prefill",
+      # are announced here so that an open project window adds them to its job list.
+      # Jobs created by this process have already been announced by createJob().
+      args = (str(after),str(JOB_STATUS_PENDING),str(JOB_STATUS_QUEUED))
+      self.execute('SELECT JobId,ProjectId,ParentJobId FROM Jobs WHERE creationtime> ? AND (STATUS= ? OR STATUS= ?) ORDER BY creationtime',args)
+      createdJobs = self.fetchAll2PyList((UUIDTYPE,UUIDTYPE,UUIDTYPE))
+      announced = self.__dict__.setdefault('_jobsAnnounced', set())
+      newJobs = []
+      for jobId,projectId,parentJobId in createdJobs:
+        if jobId in announced: continue
+        announced.add(jobId)
+        newJobs.append(jobId)
+        self.jobCreated.emit({'jobId':jobId,'projectId':projectId,'parentJobId':parentJobId})
+      return newJobs
 
     def getRecentlyStartedJobs(self,after=0.0):
       #self.execute('SELECT JobId FROM Jobs WHERE (status='+str(JOB_STATUS_FAILED)+' OR status='+str(JOB_STATUS_FINISHED)+') AND finishtime>'+str(after))

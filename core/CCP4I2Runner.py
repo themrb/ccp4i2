@@ -297,6 +297,7 @@ class CI2Runner(object):
         parser.add_argument('--projectPath', type=str, default=None)
         parser.add_argument('--dbFile', default=None)
         parser.add_argument('--noDb', action='store_true')
+        parser.add_argument('--prefill', action='store_true', help='Create the job with these values and leave it Pending, without running it')
         parser.add_argument('--taskName', type=str, default=taskName)
         parser.add_argument('--jobDirectory', type=str, default=os.getcwd())
         
@@ -579,6 +580,8 @@ class CI2Runner(object):
         theWrapper = self.configure()
         if kwargs['noDb']:
             self.runNoDb(theWrapper)
+        elif kwargs.get('prefill'):
+            self.prefillWithDb(theWrapper)
         else:
             self.runWithDb(theWrapper)
 
@@ -587,6 +590,21 @@ class CI2Runner(object):
         theWrapper.process()
         rv = theWrapper.getErrorReport()
         print(rv.report(ifStack=False))
+
+    def prefillWithDb(self, cOpenJob):
+        # Same preparation as runWithDb, but the job is left Pending for the user to
+        # check in the CCP4i2 window (or to be started later with bin/i2trigger.py).
+        cOpenJob.saveParams()
+        cOpenJob.openJob()
+        self.pm.importFiles(jobId=cOpenJob.jobId, container=cOpenJob.container)
+        from dbapi import CCP4DbApi
+        self.pm.db().gleanJobFiles(jobId=cOpenJob.jobId,container=cOpenJob.container,
+                              roleList=[CCP4DbApi.FILE_ROLE_IN])
+        cOpenJob.saveParams()
+        jobInfo = self.pm.db().getJobInfo(jobId=cOpenJob.jobId, mode=['jobnumber','taskname','projectname'])
+        print("PREFILLED job {} ({}) in project {}; not run".format(jobInfo['jobnumber'], jobInfo['taskname'], jobInfo['projectname']))
+        self.pm.db().close()
+        return
 
     def runWithDb(self, cOpenJob):
         from PySide2 import QtCore
