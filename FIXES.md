@@ -91,6 +91,12 @@ Coot 1
 - Coot's "Save Mol to CCP4i2" button is switched on (Coot 1.1.12 and later)
   and what it saves is picked up. Ctrl-S also saves into the job. File >
   Save Coordinates can save elsewhere, where CCP4i2 does not look.
+- A newer Coot, built on your Mac: `bash ~/ccp4i2-fixes/bin/build-coot.sh`
+  (add ` check` to look only). Homebrew supplies the libraries; Coot itself
+  is compiled from `~/coot-src`, a git working copy that can be edited, into
+  `~/coot-build`. The Coot 1 task uses it when it is there (the job's log
+  names the Coot it started). `... rebuild` after an edit; `... undo` goes
+  back to CCP4's Coot. CCP4 itself is not touched. Not yet run on a Mac.
 - If Coot 1 hangs the first time it is opened after logging in (reported on
   macOS Tahoe with the Coot in CCP4 9), force-quit it and open it again.
 

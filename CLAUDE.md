@@ -91,6 +91,23 @@ for good". The cause was not found. Work through it in this order:
    the page source and can change between sessions). If the graphs draw
    there, the data is fine and the fault is in the embedded view.
 
+## Coot built from source (`bin/build-coot.sh`)
+
+`bash bin/build-coot.sh` builds the current Coot 1 into `~/coot-build` from
+the git working copy `~/coot-src`, with libraries from Homebrew. The Coot 1
+task (`wrappers/coot1/script/coot1.py`, `coot1Candidates`) tries
+`~/coot-build/bin/coot-1` first. `rebuild` after editing the source, `undo`
+to go back to CCP4's Coot, `check` to look only.
+
+The script was written on Linux from Homebrew's recipe and had not been run
+on a Mac when it was written, so expect to fix it on first use. When a step
+fails: the full output is in `~/coot-build/logs/`; compare the script's steps
+with `brew cat brewsci/bio/coot`, which is the maintained recipe for the same
+build (libraries, configure options, the two corrections to `configure`, the
+environment the launcher sets). A Coot that builds but will not start is
+usually a library or Python path in the launcher, `~/coot-build/bin/coot-1`
+(kept as `coot-1.new` when the start test fails).
+
 ## Sending a problem back
 
 Useful to include: `bash ~/ccp4i2-fixes/bin/install-fixes.sh check` output,
