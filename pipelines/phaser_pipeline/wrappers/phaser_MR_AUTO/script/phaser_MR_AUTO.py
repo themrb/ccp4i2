@@ -212,6 +212,27 @@ class phaser_MR_AUTO(phaser_MR.phaser_MR):
 
     # process one or more output files
     # also writes the XML file, previously done by postProcess()
+    def adviseOnWholeFabs(self):
+        # A whole antibody Fab is a poor search model because its elbow angle varies.
+        # This only adds a notice to the report; the search itself is unchanged.
+        try:
+            import gemmi
+            from utils import fab_domains
+            for ensemble in self.container.inputData.ENSEMBLES:
+                for pdbItem in ensemble.pdbItemList:
+                    if pdbItem.structure.isSelectionSet():
+                        continue
+                    structure = gemmi.read_structure(str(pdbItem.structure.fullPath))
+                    structure.setup_entities()
+                    if len(fab_domains.findFabs(structure)[0]) > 0:
+                        advisoriesElement = etree.SubElement(self.xmlroot,'PhaserAdvisories')
+                        advisoryElement = etree.SubElement(advisoriesElement,'Advisory')
+                        advisoryElement.text = ('Search model "%s" contains a whole antibody Fab. The elbow angle between the variable and constant halves '
+                                                'differs between antibodies, so a whole Fab is often placed badly. Consider the "Split an antibody Fab at the elbow" '
+                                                'task and searching with the two halves as separate models.' % str(ensemble.label))
+        except Exception as e:
+            print('Could not check search models for whole Fabs:', e)
+
     def processOutputFiles(self):
         import phaser
         resultObject = self.resultObject
@@ -282,6 +303,8 @@ class phaser_MR_AUTO(phaser_MR.phaser_MR):
                 warningElement = etree.SubElement(warningsElement,'Warning')
                 warningElement.text = warning
       
+        self.adviseOnWholeFabs()
+
         #Remove old digested summaries and add new ones parsed from the result summary block
         for summaryNode in self.xmlroot.xpath('Summary'):
             summaryNode.getparent().remove(summaryNode)
