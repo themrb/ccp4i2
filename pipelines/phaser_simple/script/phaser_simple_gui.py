@@ -121,6 +121,15 @@ class phaser_simple_gui(phaser_pipeline_gui.phaser_pipeline_gui):
         self.getWidget('ID_RMS').populateComboBox(self.container.inputData.ID_RMS)
         self.getWidget('ID_RMS').updateViewFromModel()
 
+    def isValid(self):
+        invalidElements = super(phaser_simple_gui,self).isValid()
+        #With composition given as molecular weights, Phaser is passed no composition unless a weight is filled in
+        inp = self.container.inputData
+        if str(inp.COMP_BY) == 'MW' and not inp.ASU_PROTEIN_MW.isSet() and not inp.ASU_NUCLEICACID_MW.isSet():
+            if not any(item is inp.ASU_PROTEIN_MW for item in invalidElements):
+                invalidElements.append(inp.ASU_PROTEIN_MW)
+        return invalidElements
+
     def showFreeR(self):
         if self.container.inputData.RUNSHEETBEND or self.container.inputData.RUNREFMAC:
             return True

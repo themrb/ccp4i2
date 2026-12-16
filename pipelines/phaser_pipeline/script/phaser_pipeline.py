@@ -27,7 +27,7 @@ class phaser_pipeline(CPluginScript):
     SEPARATEDATA=True
     INTERRUPTABLE=True
 
-    ERROR_CODES = {  200 : { 'description' : 'Phaser exited with error status' }, 202 : { 'description' : 'Failed in harvest operation' }, 203 : { 'description' : 'Columns not present' }, 204 : { 'description' : 'Failed in plugin:' },}
+    ERROR_CODES = {  200 : { 'description' : 'Phaser exited with error status' }, 202 : { 'description' : 'Failed in harvest operation' }, 203 : { 'description' : 'Columns not present' }, 204 : { 'description' : 'Failed in plugin:' }, 207 : { 'description' : 'No output coordinate file from Phaser' },}
     WHATNEXT = ['prosmart_refmac','modelcraft','coot_rebuild','coot1']
     
 
@@ -84,7 +84,7 @@ class phaser_pipeline(CPluginScript):
                 wasInterrupted = 'KILL-FILE DETECTED ERROR' in logFile.read()
                 print('Was interrupted',wasInterrupted)
                 if wasInterrupted:
-                    self.reportStatus('CPluginScript.INTERRUPTED')
+                    self.reportStatus(CPluginScript.INTERRUPTED)
                     return CPluginScript.INTERRUPTED
                 else:
                     self.reportStatus(rv)
@@ -115,12 +115,15 @@ class phaser_pipeline(CPluginScript):
             return
         print('StatusDict',statusDict)
         sys.stdout.flush()
-        self.checkSolutionsFound(statusDict=statusDict, failedErrCode=200)
+        if not self.checkSolutionsFound(statusDict=statusDict, failedErrCode=200):
+            # Phaser failed or found no solution: the status is already reported and there is nothing to carry on with
+            return
         if len(self.phaserPlugin.container.outputData.XYZOUT) > 0:
             self.checkFinishStatus(statusDict=statusDict,failedErrCode=200,outputFile = self.phaserPlugin.container.outputData.XYZOUT[0] ,noFileErrCode=207)
         else:
             self.appendErrorReport(207,'No output files in list')
             self.reportStatus(CPluginScript.FAILED)
+            return
         self.harvestPhaserPlugin()
         self.appendXML(self.phaserPlugin.makeFileName('PROGRAMXML'),'PhaserMrResults')
         F_SIGF_TOUSE = self.container.inputData.F_SIGF
@@ -290,9 +293,16 @@ class phaser_pipeline(CPluginScript):
             self.reportStatus(CPluginScript.FAILED)
 
     def checkSolutionsFound(self, statusDict, failedErrCode):
+        # Returns False when the status has been reported here (Phaser failed, or ran but found no solution)
         if len(statusDict)>0 and statusDict['finishStatus'] == CPluginScript.FAILED:
             self.appendErrorReport(failedErrCode)
+            self.appendXML(self.phaserPlugin.makeFileName('PROGRAMXML'),'PhaserMrResults')
             self.reportStatus(statusDict['finishStatus'])
+            return False
         self.appendXML(self.phaserPlugin.makeFileName('PROGRAMXML'),'PhaserMrResults')
-        if self.xmlroot.xpath('//solutionsFound')[0].text == 'False':
+        solutionsFoundNodes = self.xmlroot.xpath('//solutionsFound')
+        if len(solutionsFoundNodes) > 0 and solutionsFoundNodes[0].text == 'False':
+            print('Phaser found no molecular replacement solution: ending the job as unsatisfactory')
             self.reportStatus(CPluginScript.UNSATISFACTORY)
+            return False
+        return True

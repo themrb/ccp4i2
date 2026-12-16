@@ -2800,7 +2800,8 @@ class CPdbEnsembleItem(CCP4Data.CData):
                 'identity_to_target' : {'class' : CCP4Data.CFloat, 'qualifiers' : { 'min' : 0.0, 'max': 1.0}},
                 'rms_to_target' : {'class' : CCP4Data.CFloat, 'qualifiers' : {'min' : 0.0, 'max' : 100.0}}}
     CONTENTS_ORDER = ['structure', 'identity_to_target', 'rms_to_target']
-    ERROR_CODES = {101 : {'description' : 'No sequence identity or structure RMS to target set'}}
+    ERROR_CODES = {101 : {'description' : 'No sequence identity or structure RMS to target set'},
+                   102 : {'description' : 'Both sequence identity and structure RMS to target are set - give only one'}}
     QUALIFIERS = {'guiLabel' : 'Structure in ensemble',
                   'toolTip' : 'Homologous model and its similarity to the target structure',
                   'allowUndefined' : False }
@@ -2812,6 +2813,8 @@ class CPdbEnsembleItem(CCP4Data.CData):
         e = self.structure.validity(arg.get('structure', {}))
         if arg.get('structure', {}).get('baseName', None) is not None and arg.get('identity_to_target', None) is None and arg.get('rms_to_target', None) is None:
             err.append(self.__class__, 101, name=self.objectPath())
+        elif arg.get('identity_to_target', None) is not None and arg.get('rms_to_target', None) is not None:
+            err.append(self.__class__, 102, name=self.objectPath())
         else:
             err1 = self.identity_to_target.validity(arg.get('identity_to_target', None))
             err2 = self.rms_to_target.validity(arg.get('rms_to_target', None))

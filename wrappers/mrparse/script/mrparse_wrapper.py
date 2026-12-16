@@ -49,9 +49,11 @@ class mrparse(CPluginScript):
                 else:
                     pdb_data = sorted(pdb_data, key=lambda k: k['seq_ident'], reverse=True)
                 for i in pdb_data:
-                    if i['pdb_file'] is not None:
-                        xyz_in = os.path.join(self.getWorkDirectory(), "mrparse_0", i['pdb_file'])
-                        xyz_out = os.path.join(self.getWorkDirectory(), os.path.basename(i['pdb_file']))
+                    if i['pdb_file'] is None:
+                        # No model file for this hit: nothing to register
+                        continue
+                    xyz_in = os.path.join(self.getWorkDirectory(), "mrparse_0", i['pdb_file'])
+                    xyz_out = os.path.join(self.getWorkDirectory(), os.path.basename(i['pdb_file']))
                     if os.path.isfile(xyz_in):
                         shutil.copy(xyz_in, xyz_out)
                     self.container.outputData.XYZOUT.append(self.container.outputData.XYZOUT.makeItem())
