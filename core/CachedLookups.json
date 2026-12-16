@@ -27,7 +27,8 @@
             "phaser_ensembler",
             "clustalw",
             "findmyseq",
-            "mrparse"
+            "mrparse",
+            "split_fab"
         ],
         "data_entry": [
             "import_merged",
@@ -1701,6 +1702,15 @@
                 "class": "wrappers.splitMtz.script.splitMtz_reportsplitMtz_report",
                 "clsModule": "wrappers.splitMtz.script.splitMtz_report",
                 "clsName": "splitMtz_report",
+                "modes": []
+            }
+        },
+        "split_fab": {
+            "0.0.0": {
+                "MAINTAINER": "Nobody",
+                "class": "wrappers.split_fab.script.split_fab_reportsplit_fab_report",
+                "clsModule": "wrappers.split_fab.script.split_fab_report",
+                "clsName": "split_fab_report",
                 "modes": []
             }
         },
@@ -3906,6 +3916,19 @@
                 "subTasks": []
             }
         },
+        "split_fab": {
+            "0.1": {
+                "DESCRIPTION": null,
+                "INTERRUPTLABEL": null,
+                "MAINTAINER": "Nobody",
+                "TASKTITLE": "Split an antibody Fab at the elbow",
+                "class": "wrappers.split_fab.script.split_fabsplit_fab",
+                "clsModule": "wrappers.split_fab.script.split_fab",
+                "clsName": "split_fab",
+                "internal": false,
+                "subTasks": []
+            }
+        },
         "tableone": {
             "1.0": {
                 "DESCRIPTION": null,
@@ -4263,6 +4286,7 @@
         "shelxeMR": "qticons/shelxeMR.png",
         "slicendice": "qticons/slicendice.png",
         "splitMtz": "qticons/splitMtz.png",
+        "split_fab": "qticons/coordinate_selector.png",
         "tableone": "qticons/tableone.png",
         "test": "qticons/ccp4.png",
         "validate_protein": "qticons/validate_protein.png",
@@ -6381,6 +6405,20 @@
                 "shortTitle": "Import and Split MTZ",
                 "taskName": "splitMtz",
                 "taskVersion": 0.0
+            }
+        },
+        "split_fab": {
+            "0.0.0": {
+                "DESCRIPTION": "Cut a Fab into its variable and constant halves, to use as two separate molecular replacement search models",
+                "MAINTAINER": "Nobody",
+                "RANK": null,
+                "TASKTITLE": "Split an antibody Fab at the elbow",
+                "class": "wrappers.split_fab.script.split_fab_guisplit_fab_gui",
+                "clsModule": "wrappers.split_fab.script.split_fab_gui",
+                "clsName": "split_fab_gui",
+                "shortTitle": "Split Fab",
+                "taskName": "split_fab",
+                "taskVersion": 0.1
             }
         },
         "tableone": {

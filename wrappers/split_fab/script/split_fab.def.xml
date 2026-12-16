@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='ASCII'?>
+<ccp4i2>
+    <ccp4i2_header>
+        <function>DEF</function>
+        <pluginVersion></pluginVersion>
+        <ccp4iVersion>0.0.1</ccp4iVersion>
+        <pluginName>split_fab</pluginName>
+        <pluginTitle>Split an antibody Fab at the elbow</pluginTitle>
+        <jobId/>
+    </ccp4i2_header>
+    <ccp4i2_body id="split_fab">
+        <container id="inputData">
+            <content id="XYZIN">
+                <className>CPdbDataFile</className>
+                <qualifiers>
+                    <ifAtomSelection>False</ifAtomSelection>
+                    <allowUndefined>False</allowUndefined>
+                    <mustExist>True</mustExist>
+                    <requiredSubType>4,3,2,1,0</requiredSubType>
+                </qualifiers>
+            </content>
+        </container>
+        <container id="outputData">
+            <content id="XYZOUT_VARIABLE">
+                <className>CPdbDataFile</className>
+                <qualifiers>
+                    <default><subType>2</subType></default>
+                </qualifiers>
+            </content>
+            <content id="XYZOUT_CONSTANT">
+                <className>CPdbDataFile</className>
+                <qualifiers>
+                    <default><subType>2</subType></default>
+                </qualifiers>
+            </content>
+        </container>
+        <container id="controlParameters">
+        </container>
+    </ccp4i2_body>
+</ccp4i2>
