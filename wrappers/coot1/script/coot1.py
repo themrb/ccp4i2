@@ -6,23 +6,63 @@ from core.CCP4PluginScript import CPluginScript
 from core.CCP4ModelData import CPdbDataFile
 
 
-def coot1Command():
-    # PATH first, then the fixed locations used before version 2.7.0, then the
-    # bare name so the usual "executable not found" error and the Preferences
-    # lookup apply instead of a command of None.
-    found = which("coot-1")
-    if found:
-        return found
-    ccp4 = environ.get("CCP4")
-    if ccp4:
-        if platform == "win32":
-            candidate = Path(ccp4, "..", "WinCoot1", "wincoot.bat")
-        elif platform == "darwin":
-            candidate = Path(ccp4, "libexec", "coot-1")
+def launcherWorks(path):
+    # True for a file that can be started. A small launcher script that hands
+    # over to a "coot-1" at a fixed place which is not there (seen on macOS
+    # after a CCP4 update) is not usable, so the search moves on.
+    path = Path(path)
+    if not path.is_file():
+        return False
+    try:
+        if path.stat().st_size > 20000:
+            return True
+        text = path.read_bytes()
+        if not text.startswith(b"#!"):
+            return True
+        for word in text.decode("utf-8", "replace").replace('"', " ").replace("'", " ").split():
+            if word.startswith("/") and word.endswith("/coot-1") and not Path(word).is_file():
+                return False
+    except OSError:
+        pass
+    return True
+
+
+def coot1Candidates(env=None, system=None):
+    # Places a Coot 1 can be, in the order they are tried.
+    env = environ if env is None else env
+    system = platform if system is None else system
+    candidates = []
+    onPath = which("coot-1", path=env.get("PATH"))
+    if onPath:
+        candidates.append(onPath)
+    roots = []
+    if env.get("CCP4"):
+        roots.append(Path(env["CCP4"]))
+    if system == "darwin":
+        roots.extend(sorted(Path("/Applications").glob("ccp4-*"), reverse=True))
+    for root in roots:
+        if system == "win32":
+            candidates.append(Path(root, "..", "WinCoot1", "wincoot.bat"))
+            candidates.append(Path(root, "bin", "coot-1.bat"))
         else:
-            candidate = Path(ccp4, "coot_py3", "bin", "coot-1")
-        if candidate.is_file():
-            return str(candidate)
+            candidates.append(Path(root, "bin", "coot-1"))
+            candidates.append(Path(root, "libexec", "coot-1"))
+            candidates.append(Path(root, "coot_py3", "bin", "coot-1"))
+    if system == "darwin":
+        # Coot 1 installed with Homebrew is called "coot" (Apple Silicon, then Intel)
+        candidates.append(Path("/opt/homebrew/bin/coot"))
+        if Path("/usr/local/Cellar/coot").is_dir():
+            candidates.append(Path("/usr/local/bin/coot"))
+    return [str(candidate) for candidate in candidates]
+
+
+def coot1Command(env=None, system=None):
+    # The first place with a Coot 1 that can be started; failing that the bare
+    # name, so the usual "executable not found" error and the Preferences
+    # lookup apply instead of a command of None.
+    for candidate in coot1Candidates(env, system):
+        if launcherWorks(candidate):
+            return candidate
     return "coot-1"
 
 
@@ -85,12 +125,23 @@ class coot1(CPluginScript):
         # not run here (--no-state-script), so it is off at every start.
         controlParameters = getattr(self.container, "controlParameters", None)
         if controlParameters is not None and controlParameters.SHOW_SYMMETRY:
-            script.append("coot.set_show_symmetry_master(1)")
+            # Tried under each name the call has had; a Coot without it starts
+            # as normal with symmetry off, never with an error.
+            script.extend([
+                "try:",
+                "    coot.set_show_symmetry_master(1)",
+                "except Exception:",
+                "    try:",
+                "        set_show_symmetry_master(1)",
+                "    except Exception:",
+                "        print('CCP4i2: this Coot has no set_show_symmetry_master; symmetry left off')",
+            ])
         scriptPath = Path(self.getWorkDirectory(), "coot_script.py")
         with scriptPath.open("w", encoding="utf-8") as stream:
             stream.write("\n".join(script))
         self.appendCommandLine(["--script", scriptPath])
         self.appendCommandLine("--no-state-script")
+        print(f"Coot 1 command: {self.TASKCOMMAND} (places tried in order: {', '.join(coot1Candidates())})")
 
         return CPluginScript.SUCCEEDED
 
