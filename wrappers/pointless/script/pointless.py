@@ -103,13 +103,13 @@ class pointless(CPluginScript):
             if nfiles > 1:
                 batch_list_base += "FILE %d " % (i+1)
 
-            batch_list_str = " "
+            batch_list_str = ""
 
             for batch in batch_list:
                 if "-" in batch:
                     self.appendCommandScript(batch_list_base+"BATCH %s" % batch.replace("-"," TO "))
-                else:
-                    batch_list_str += " "+batch
+                elif batch.strip() != "":
+                    batch_list_str += " "+batch.strip()
 
             if batch_list_str != "":
                 self.appendCommandScript(batch_list_base+"BATCH %s" % batch_list_str)
@@ -198,12 +198,12 @@ class pointless(CPluginScript):
             if low < high:
                 low, high = high, low
             s = "RESOLUTION LOW %f HIGH %f" % (low, high)
+        elif r1.isSet():
+            # only the first (left-hand, low resolution) value is set
+            s = "RESOLUTION LOW %f" % float(r1)
         else:
-            if not r1.isSet():
-                high = r2            
-            if not r2.isSet():
-                high = r1
-            s = "RESOLUTION HIGH %f" % high
+            # only the second (right-hand, high resolution) value is set
+            s = "RESOLUTION HIGH %f" % float(r2)
 
         return s
 

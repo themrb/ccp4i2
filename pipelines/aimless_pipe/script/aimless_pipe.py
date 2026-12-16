@@ -719,9 +719,12 @@ class aimless_pipe(CPluginScript):
         for filename in self.aimless.container.outputData.MTZMERGEDOUT:
             if self.ndatasets > 1:
                 # Multiple datasets, extract Dname from filename to match dsetinfo
-                #  filenames are "HKLOUT_dname.mtz"
+                #  filenames are "HKLOUT_dname.mtz", dname may contain "_"
                 basename = str(filename).split('/')[-1]
-                dname = basename.split('_')[1].split('.')[0]
+                i = basename.find('_')
+                if i < 0: i = 0
+                j = min(i+1,len(basename)-1)
+                dname = basename[j:].split('.')[0]
             else:
                 dname = list(dsetinfo.keys())[0]  # Key from sole dict entry
             pxdname = dsetinfo[dname]['pxdname']
