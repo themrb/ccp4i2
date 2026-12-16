@@ -145,13 +145,14 @@ PYEOF
 # Put the original back; the working copy moves to $REPO and is kept.
 restore() {
   [ -d "$ORIGINAL" ] || return 1
-  if [ -L "$INSTALLED" ]; then rm "$INSTALLED" || return 1
+  if [ -L "$INSTALLED" ]; then $P rm "$INSTALLED" || return 1
   elif [ -e "$INSTALLED" ]; then
     [ -L "$REPO" ] && rm "$REPO"
     [ -e "$REPO" ] && mv "$REPO" "$REPO-older-$(date +%Y%m%d-%H%M%S)"
-    mv "$INSTALLED" "$REPO" || return 1
+    $P mv "$INSTALLED" "$REPO" || return 1
+    [ -n "$P" ] && $P chown -R "$(id -un)" "$REPO"
   fi
-  mv "$ORIGINAL" "$INSTALLED"
+  $P mv "$ORIGINAL" "$INSTALLED"
 }
 
 say "CCP4 folder:          $CCP4DIR"
@@ -162,7 +163,7 @@ say "Original kept at:     $( [ -d "$ORIGINAL" ] && echo "$ORIGINAL" || echo "(n
 say "Working copy:         $( [ -d "$WC" ] && echo "$WC" || echo "(not downloaded yet)" )   shortcut: $REPO"
 say "git available:        $( havegit && echo yes || echo no )"
 say "Project database:     $( [ -f "$DB" ] && echo "$DB" || echo "not found at $DB" )"
-say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || echo NO )"
+say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || echo "not without the Mac login password (the installer will ask)" )"
 COOT=$(ls "$CCP4DIR"/bin/coot-1 "$CCP4DIR"/libexec/coot-1 "$CCP4DIR"/coot_py3/bin/coot-1 /opt/homebrew/bin/coot 2>/dev/null | tr '\n' ' ')
 say "Coot 1 found at:      ${COOT:-nowhere looked}"
 say "Computer:             $(uname -sm)"
@@ -185,7 +186,33 @@ fi
 
 running() { pgrep -f "ccp4i2/bin/browser.py" >/dev/null 2>&1 || pgrep -f "$INSTALLED/" >/dev/null 2>&1; }
 running && stop "CCP4i2 is open, or one of its jobs is still running. Quit CCP4i2 and wait for jobs to finish, then run this again."
-[ -w "$(dirname "$INSTALLED")" ] || stop "This account cannot change $(dirname "$INSTALLED") (common on university-managed Macs). The stand-alone tools still work without installing; see the notes."
+# --- permission to change the CCP4 folder ---------------------------------------
+# P is put in front of every command that changes the CCP4 folder: empty, or sudo.
+PARENT="$(dirname "$INSTALLED")"
+P=""
+probe() { $P mkdir "$PARENT/.ccp4i2-fixes-probe" 2>/dev/null && $P rmdir "$PARENT/.ccp4i2-fixes-probe" 2>/dev/null; }
+blocked_by_macos() {
+  say ""
+  say "macOS is stopping Terminal from changing the CCP4 folder. To allow it:"
+  say "  1. System Settings is being opened at Privacy & Security."
+  say "  2. Open 'App Management' (or 'Full Disk Access'), and switch on Terminal."
+  say "  3. Quit Terminal completely, open it again, and run the same command."
+  [ "$(uname)" = "Darwin" ] && { open "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles" 2>/dev/null || open "x-apple.systempreferences:com.apple.preference.security" 2>/dev/null; }
+  stop "Terminal needs permission from macOS first (steps above)."
+}
+if ! probe; then
+  if [ -w "$PARENT" ]; then
+    blocked_by_macos
+  fi
+  say ""
+  say "This account cannot change $PARENT directly."
+  say "If this Mac lets you install software, type the password you log in to the Mac with"
+  say "at the prompt below (nothing shows while you type). It is used only to rename the"
+  say "CCP4i2 folder and put the new one in its place."
+  command -v sudo >/dev/null 2>&1 && sudo -v || stop "No administrator permission (common on university-managed Macs: ask IT, or use only the stand-alone tools, which need no installing; see FIXES.md)."
+  P="sudo"
+  probe || blocked_by_macos
+fi
 
 # --- undo --------------------------------------------------------------------
 if [ "$MODE" = "undo" ]; then
@@ -232,17 +259,19 @@ fi
 
 if [ "$FIXED" != "yes" ]; then
   if [ -L "$INSTALLED" ]; then
-    rm "$INSTALLED" || stop "Could not replace the existing link."
+    $P rm "$INSTALLED" || stop "Could not replace the existing link."
   elif [ -d "$ORIGINAL" ]; then
     stop "Both $INSTALLED and $ORIGINAL exist but the fixes do not look installed. Please send this message back."
   else
-    mv "$INSTALLED" "$ORIGINAL" || stop "Could not rename the installed CCP4i2 folder."
+    $P mv "$INSTALLED" "$ORIGINAL" || stop "Could not rename the installed CCP4i2 folder."
   fi
   say "Moving the working copy into place ..."
-  if ! mv "$REPO" "$INSTALLED"; then
-    [ -e "$INSTALLED" ] || mv "$ORIGINAL" "$INSTALLED"
+  if ! $P mv "$REPO" "$INSTALLED"; then
+    [ -e "$INSTALLED" ] || $P mv "$ORIGINAL" "$INSTALLED"
     stop "Could not move the working copy into place; the original was put back."
   fi
+  # the working copy stays owned by this account, so it can be edited and updated without a password
+  [ -n "$P" ] && $P chown -R "$(id -un)" "$INSTALLED"
   ln -s "$INSTALLED" "$REPO" || say "NOTE: could not make the shortcut at $REPO; the working copy is at $INSTALLED"
 fi
 
