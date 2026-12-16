@@ -1192,15 +1192,17 @@ class CProjectViewer(CCP4WebBrowser.CMainWindow):
     @QtCore.Slot(str)
     @QtCore.Slot('QObject')
     def handleHelpMenu(self, mode):
+        action = None
         if not isinstance(mode, str):
+            action = mode
             mode = str(mode.objectName())
         if mode == 'references':
             self.showBibliography(taskNameList=[self.taskFrame.openJob.taskName])
         elif mode == 'task_help':
             fileName = TASKMANAGER().searchHelpFile(name=self.taskFrame.openJob.taskName)
             WEBBROWSER().openFile(fileName)
-        else:
-            fileName = action.data().__str__()  # KJS : Obvious bug here. Needs sorting.
+        elif action is not None and action.data() is not None:
+            fileName = action.data().__str__()
             WEBBROWSER().openFile(fileName)
 
     def reportAvailable(self):

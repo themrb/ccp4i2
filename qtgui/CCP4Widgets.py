@@ -5136,7 +5136,7 @@ class SearchBoxCompleter(QtCore.QObject):
 
         elif key == QtCore.Qt.Key_Escape:
             self.editor.setFocus()
-            popup.hide()
+            self.popup.hide()
             consumed = True
 
         elif key == QtCore.Qt.Key_Up:

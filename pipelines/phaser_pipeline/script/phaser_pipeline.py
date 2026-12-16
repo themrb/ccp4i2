@@ -184,7 +184,7 @@ class phaser_pipeline(CPluginScript):
     def runCsymmatch(self):
         try:
             csymmatchPlugin = self.makePluginObject('csymmatch')
-            csymmatchInp.set(csymmatchPlugin.container.inputData)
+            csymmatchInp = csymmatchPlugin.container.inputData
             csymmatchInp.XYZIN_QUERY.set(self.container.outputData.XYZOUT[0])
             csymmatchInp.XYZIN_TARGET.set(self.container.inputData.XYZIN_TARGET)
             rv = csymmatchPlugin.process()

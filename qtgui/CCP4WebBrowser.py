@@ -1288,7 +1288,7 @@ class CMainWindow(QtWidgets.QMainWindow):
             if len(tokenIdEdit.text()) > 0 and len(secretEdit.text()) > 0:
                     CCP4Modules.PREFERENCES().PDB_REDO_TOKEN_ID.set(tokenIdEdit.text())
                     CCP4Modules.PREFERENCES().PDB_REDO_TOKEN_SECRET.set(secretEdit.text())
-                    QtWidgets.QMessageBox.information(self,'Successfully set PDB-REDO token','Successfully set PDB-REDO token<br/>You should now be able use the PDB-REDO task.'.format(payload.get('expires')),QtWidgets.QMessageBox.Ok)
+                    QtWidgets.QMessageBox.information(self,'Successfully set PDB-REDO token','Successfully set PDB-REDO token<br/>You should now be able use the PDB-REDO task.',QtWidgets.QMessageBox.Ok)
 
 
     def openServerSetup(self):
@@ -2109,8 +2109,7 @@ class CBrowserWindow(CMainWindow):
         elif not fileName[0:4] == 'http':
             url = QtCore.QUrl("http://" + fileName)
         else:
-            #url = QtCore.QUrl(file)
-            url = file
+            url = QtCore.QUrl(fileName)
         return self.loadPage(url, newTab=newTab)
 
     def loadPage(self, url, newTab=0):
@@ -2326,6 +2325,7 @@ class CBrowserWindow(CMainWindow):
         idx = self.tab().currentIndex()
         if idx < 0:
             return
+        from PySide2 import QtPrintSupport
         printer = QtPrintSupport.QPrinter()
         pd = QtPrintSupport.QPrintDialog(printer)
         pdret = pd.exec_()
