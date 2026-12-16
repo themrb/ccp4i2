@@ -69,6 +69,63 @@ def coot1Command(env=None, system=None):
     return "coot-1"
 
 
+def newestBackup(workDir, inputPaths, since, env=None, home=None):
+    # Coot backs a model up before each change. Returns the newest backup file
+    # written after 'since' (a time), or None. Backups in the job's own
+    # coot-backup folder all belong to this session; in Coot's shared folders
+    # only files named after one of this job's input models are taken (Coot
+    # names a backup after the model's path, with / and spaces turned to _).
+    env = environ if env is None else env
+    home = Path(home) if home is not None else Path.home()
+    own = Path(workDir, "coot-backup")
+    shared = []
+    if env.get("COOT_BACKUP_DIR"):
+        shared.append(Path(env["COOT_BACKUP_DIR"]))
+    if env.get("XDG_CACHE_HOME"):
+        shared.append(Path(env["XDG_CACHE_HOME"], "coot-backup"))
+    shared.extend([home / ".cache" / "Coot" / "coot-backup", home / "coot-backup", Path(workDir, "coot-backup")])
+    stems = []
+    for inputPath in inputPaths:
+        text = str(inputPath)
+        for old in ("/", "\\", " ", "(", ")"):
+            text = text.replace(old, "_")
+        stems.append(text)
+        stems.append(str(inputPath).replace("/", "_").replace(" ", "_"))
+    best = None
+    seen = set()
+    for folder in [own] + shared:
+        try:
+            if not folder.is_dir() or folder.resolve() in seen:
+                continue
+            seen.add(folder.resolve())
+            for path in folder.iterdir():
+                name = path.name
+                if "_modification_" not in name or not name.endswith((".pdb.gz", ".cif.gz", ".pdb", ".cif")):
+                    continue
+                if folder.resolve() != own.resolve() and not any(name.startswith(stem) for stem in stems):
+                    continue
+                mtime = path.stat().st_mtime
+                if mtime > since and (best is None or mtime > best[0]):
+                    best = (mtime, path)
+        except OSError:
+            continue
+    return best[1] if best else None
+
+
+def copyBackup(backup, workDir):
+    # Unpack a Coot backup into the job folder. Returns the new path.
+    import gzip
+    import shutil
+    name = backup.name[:-3] if backup.name.endswith(".gz") else backup.name
+    target = Path(workDir, "recovered-from-coot-backup" + Path(name).suffix)
+    if backup.name.endswith(".gz"):
+        with gzip.open(backup, "rb") as source, target.open("wb") as sink:
+            shutil.copyfileobj(source, sink)
+    else:
+        shutil.copyfile(backup, target)
+    return target
+
+
 def hasAtoms(path):
     # False for a file that is not a model: a restraint dictionary, an empty
     # file or one that cannot be read as coordinates.
@@ -111,7 +168,19 @@ class coot1(CPluginScript):
         if inputData.DICT.isSet():
             self.appendCommandLine(["--dictionary", inputData.DICT])
 
-        script = ["import coot"]
+        # Coot's automatic backups (one before each change to a model) go into
+        # the job folder, so that work not saved before a crash, or before the
+        # window was closed, can be offered as an output of this job.
+        backupDir = Path(self.getWorkDirectory(), "coot-backup")
+        try:
+            backupDir.mkdir(exist_ok=True)
+        except OSError:
+            pass
+        script = [
+            "import os",
+            f"os.environ['COOT_BACKUP_DIR'] = {str(backupDir)!r}",
+            "import coot",
+        ]
         if inputData.FPHIIN_LIST.isSet():
             for path in inputData.FPHIIN_LIST:
                 script.append(f"coot.read_mtz({str(path)!r}, 'F', 'PHI', '', False, False)")
@@ -144,6 +213,9 @@ class coot1(CPluginScript):
             stream.write("\n".join(script))
         self.appendCommandLine(["--script", scriptPath])
         self.appendCommandLine("--no-state-script")
+        # Shows Coot's "Save Mol to CCP4i2" button (Coot 1.1.12 and later; an
+        # older Coot prints a warning about the option and carries on).
+        self.appendCommandLine("--show-ccp4i2-save-button")
         print(f"Coot 1 command: {self.TASKCOMMAND} (places tried in order: {', '.join(coot1Candidates())})")
 
         return CPluginScript.SUCCEEDED
@@ -180,20 +252,48 @@ class coot1(CPluginScript):
             ("*.cif", CPdbDataFile.CONTENT_FLAG_MMCIF),
             ("*.pdb", CPdbDataFile.CONTENT_FLAG_PDB),
         ]:
-            for path in workDir.glob(pattern):
+            # the job folder, and the folder Coot's "Save Mol to CCP4i2" button writes to
+            for path in list(workDir.glob(pattern)) + list(workDir.glob("coot-ccp4i2/" + pattern)):
+                if path.name.startswith("recovered-from-coot-backup"):
+                    continue
                 if not hasAtoms(path):
                     print(f"Coot 1: not registering {path.name} as a model (no atoms could be read from it)")
                     continue
                 found.append((path.stat().st_mtime, path, contentFlag))
         # Newest save first: follow-on tasks take the first file as their default
         found.sort(key=lambda item: item[0], reverse=True)
+        # Work that was changed in Coot but not saved: Coot's newest backup, if it
+        # is newer than the newest save. It goes last, so that a model the user
+        # saved stays the default for the next task.
+        recovered = None
+        try:
+            scriptPath = workDir / "coot_script.py"
+            since = scriptPath.stat().st_mtime if scriptPath.is_file() else 0.0
+            if found:
+                since = max(since, found[0][0])
+            inputPaths = [str(path) for path in self.container.inputData.XYZIN_LIST] if self.container.inputData.XYZIN_LIST.isSet() else []
+            backup = newestBackup(workDir, inputPaths, since)
+            if backup is not None:
+                recovered = copyBackup(backup, workDir)
+                if hasAtoms(recovered):
+                    flag = CPdbDataFile.CONTENT_FLAG_MMCIF if recovered.suffix == ".cif" else CPdbDataFile.CONTENT_FLAG_PDB
+                    found.append((0.0, recovered, flag))
+                    print(f"Coot 1: changes made after the last save were recovered from Coot's backup {backup}")
+                else:
+                    recovered = None
+        except Exception as error:
+            print(f"Coot 1: looking for unsaved work in Coot's backups failed ({error})")
+            recovered = None
         index = 0
         for _, path, contentFlag in found:
             # The list has no slots when the job was not set up from a task page
             while len(xyzout) <= index:
                 xyzout.append(xyzout.makeItem())
             xyzout[index].setFullPath(str(path))
-            xyzout[index].annotation.set(f"Coot output: {path.name}")
+            if recovered is not None and path == recovered:
+                xyzout[index].annotation.set("Recovered from Coot's automatic backup: changes that were NOT saved in Coot (state before the last change)")
+            else:
+                xyzout[index].annotation.set(f"Coot output: {path.name}")
             xyzout[index].subType.set(CPdbDataFile.SUBTYPE_MODEL)
             xyzout[index].contentFlag.set(contentFlag)
             index += 1
