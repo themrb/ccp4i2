@@ -344,6 +344,10 @@ def expandSolutionAnnotation(solutionSet):
     if len(annotationNodes)>0:
         annotation = annotationNodes[0].text
         solnArray = parseAnnotation(annotation)
+        if len(solnArray) != len(componentNodes):
+            # Scores cannot be matched to components by position (e.g. a fixed model or tNCS copies):
+            # leave the score cells blank rather than put them on the wrong row
+            return
         for iComponent, solution in enumerate(solnArray):
             try:
                 for property in solution:

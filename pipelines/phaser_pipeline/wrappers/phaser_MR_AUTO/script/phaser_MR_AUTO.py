@@ -99,7 +99,8 @@ class phaser_MR_AUTO(phaser_MR.phaser_MR):
             if inp.RESOLUTION_HIGH.isSet():
                 inputObject.setRESO(float(inp.RESOLUTION_LOW), float(inp.RESOLUTION_HIGH))
             else:
-                inputObject.setHIRES(float(inp.RESOLUTION_LOW))
+                # A low limit alone must not be sent as a high-resolution cut, and there is no low-only setter in use here
+                print('Phaser: only the low resolution limit (%s) was given; it is not applied. Fill in both limits to apply a low resolution limit.' % str(inp.RESOLUTION_LOW))
         elif inp.RESOLUTION_HIGH.isSet():
             inputObject.setHIRES(float(inp.RESOLUTION_HIGH))
         inputObject.setMUTE(False)

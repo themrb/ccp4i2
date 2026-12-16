@@ -119,6 +119,7 @@ class editbfac(CPluginScript):
         p.minimum_remainder_sequence_length = self.container.controlParameters.MINREMSEQL
         p.minimum_plddt = self.container.controlParameters.MINLDDT.__float__() # 0.7
         p.maximum_rmsd = self.container.controlParameters.MAXRMSD.__float__() # 1.5
+        p.subtract_minimum_b = bool(self.container.controlParameters.SUBMINB)  # False
         # pae options
         p.pae_power = self.container.controlParameters.PAEPOWER
         p.pae_cutoff = self.container.controlParameters.PAECUTOFF
