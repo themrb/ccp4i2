@@ -14,11 +14,11 @@
 # Python can load the new copy, and puts the original back if it cannot.
 # CCP4i2 is all Python: there is nothing to compile. Nothing in CCP4 is deleted.
 
-BRANCH="fix-undefined-name-crashes"
 REPO_URL="${FIXES_REPO_URL:-https://github.com/themrb/ccp4i2.git}"
-ZIP_URL="https://github.com/themrb/ccp4i2/archive/refs/heads/$BRANCH.zip"
+# The fixes exist on two branches, chosen below from the installed version:
+BRANCH_10="fix-undefined-name-crashes"       # CCP4 10: CCP4i2 2.7.x
+BRANCH_9="fixes-for-ccp4-9"                  # CCP4 9:  built on CCP4i2 2.6.3
 REPO="${FIXES_DIR:-$HOME/ccp4i2-fixes}"       # shortcut to the working copy (the copy itself, before install and after undo)
-WANT="2.7"                                   # the fixes are built on CCP4i2 2.7.x
 MODE="${1:-install}"
 DB="${I2_DB:-$HOME/.CCP4I2/db/database.sqlite}"
 BACKUPS="${I2_BACKUPS:-$HOME/ccp4i2-fixes-backup}"
@@ -28,10 +28,19 @@ stop() { say ""; say "STOPPED: $*"; say "Nothing more was changed."; exit 1; }
 
 # --- find CCP4 ---------------------------------------------------------------
 CCP4DIR=""
-for d in "$CCP4_ROOT" "$CCP4" $(ls -d /Applications/ccp4-* /opt/xtal/ccp4-* "$HOME"/ccp4-* 2>/dev/null | sort -r); do
+for d in "$CCP4_ROOT" "$CCP4"; do
   if [ -n "$d" ] && [ -d "$d/bin" ]; then CCP4DIR="$d"; break; fi
 done
-[ -n "$CCP4DIR" ] || stop "No CCP4 folder found (looked in /Applications/ccp4-*). If it is somewhere else, run:  CCP4_ROOT=/path/to/ccp4 bash install-fixes.sh"
+if [ -z "$CCP4DIR" ]; then
+  FOUND=$(ls -d /Applications/ccp4-* /opt/xtal/ccp4-* "$HOME"/ccp4-* 2>/dev/null | while read d; do [ -d "$d/bin" ] && echo "$d"; done)
+  COUNT=$(printf '%s\n' "$FOUND" | grep -c .)
+  [ "$COUNT" -ge 1 ] || stop "No CCP4 folder found (looked in /Applications/ccp4-*). If it is somewhere else, put  CCP4_ROOT=/path/to/ccp4  in front of the command."
+  if [ "$COUNT" -gt 1 ]; then
+    say "More than one CCP4 is installed:"; printf '%s\n' "$FOUND" | sed 's/^/    /'
+    stop "Choose the one you use by putting its folder in front of the command, for example:  CCP4_ROOT=$(printf '%s\n' "$FOUND" | tail -1) bash ..."
+  fi
+  CCP4DIR="$FOUND"
+fi
 
 # --- find the installed CCP4i2 (current or already swapped) --------------------
 INSTALLED=""
@@ -47,6 +56,12 @@ ORIGINAL="$INSTALLED-original"
 HAVE="unknown"
 if [ -f "$ORIGINAL/VERSION" ]; then HAVE=$(tr -d ' v\r\n' < "$ORIGINAL/VERSION")
 elif [ -f "$INSTALLED/VERSION" ]; then HAVE=$(tr -d ' v\r\n' < "$INSTALLED/VERSION"); fi
+case "$HAVE" in
+  2.7|2.7.*) BRANCH="$BRANCH_10" ;;
+  2.4*|2.5*|2.6*) BRANCH="$BRANCH_9" ;;
+  *) BRANCH="" ;;
+esac
+ZIP_URL="https://github.com/themrb/ccp4i2/archive/refs/heads/$BRANCH.zip"
 FIXED="no"
 if [ -L "$INSTALLED" ]; then FIXED="yes (older style: through a link to $(readlink "$INSTALLED"))"
 elif [ -d "$ORIGINAL" ] && [ -d "$INSTALLED" ]; then FIXED="yes"; fi
@@ -97,16 +112,30 @@ selftest() {
 import sys, os
 top = sys.argv[1]
 sys.path.insert(0, top)
+print('python', sys.version.split()[0])
 import gemmi
 from utils import fab_domains, refine_checks
-from core import CCP4Utils, CCP4TaskManager
-print('loaded from', os.path.dirname(os.path.dirname(os.path.abspath(CCP4Utils.__file__))))
-print('REQUIRED-OK')
+bad = 0
+for folder in ('core', 'qtgui', 'qtcore', 'dbapi', 'report', 'utils', 'wrappers/coot1', 'wrappers/refmac_i2',
+               'wrappers/aimless', 'wrappers/pointless', 'wrappers/split_fab', 'pipelines/prosmart_refmac',
+               'pipelines/aimless_pipe', 'pipelines/phaser_pipeline'):
+    for where, dirs, files in os.walk(os.path.join(top, folder)):
+        for name in files:
+            if name.endswith('.py'):
+                path = os.path.join(where, name)
+                try:
+                    compile(open(path, encoding='utf-8', errors='replace').read(), path, 'exec')
+                except SyntaxError as e:
+                    bad += 1
+                    print('does not suit this Python:', path, 'line', e.lineno)
+if bad == 0:
+    print('REQUIRED-OK')
 try:
+    from core import CCP4TaskManager
     found = CCP4TaskManager.CTaskManager().searchDefFile('split_fab')
     print('new Fab task:', 'found' if found else 'NOT FOUND in the task list')
 except Exception as e:
-    print('new Fab task: could not be checked here (%s)' % type(e).__name__)
+    print('new Fab task: could not be checked from Terminal (%s); look for "Split an antibody Fab" in the task list' % type(e).__name__)
 PYEOF
          ) 2>&1 )
   say "$OUT" | tail -12 | sed 's/^/  self-test: /'
@@ -127,7 +156,7 @@ restore() {
 
 say "CCP4 folder:          $CCP4DIR"
 say "CCP4i2 folder:        $INSTALLED"
-say "CCP4i2 version:       $HAVE   (the fixes are built on $WANT.x)"
+say "CCP4i2 version:       $HAVE   (fixes to use: ${BRANCH:-none for this version})"
 say "Fixes installed now:  $FIXED"
 say "Original kept at:     $( [ -d "$ORIGINAL" ] && echo "$ORIGINAL" || echo "(no copy yet)" )"
 say "Working copy:         $( [ -d "$WC" ] && echo "$WC" || echo "(not downloaded yet)" )   shortcut: $REPO"
@@ -137,6 +166,15 @@ say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || ec
 COOT=$(ls "$CCP4DIR"/bin/coot-1 "$CCP4DIR"/libexec/coot-1 "$CCP4DIR"/coot_py3/bin/coot-1 /opt/homebrew/bin/coot 2>/dev/null | tr '\n' ' ')
 say "Coot 1 found at:      ${COOT:-nowhere looked}"
 say "Computer:             $(uname -sm)"
+BASE="$INSTALLED"; [ -d "$ORIGINAL" ] && BASE="$ORIGINAL"
+EDITED=$(find "$BASE" -name '*.py' -newer "$BASE/VERSION" 2>/dev/null | head -16)
+# a long list means the installer simply gave files different dates: say nothing then
+if [ -n "$EDITED" ] && [ "$(printf '%s\n' "$EDITED" | grep -c .)" -le 15 ]; then
+  say ""
+  say "NOTE: these files in the original CCP4i2 look as if they were changed after CCP4 was installed"
+  say "(by hand, or by an assistant). Such changes are not carried into the fixed copy; they stay in ccp4i2-original:"
+  printf '%s\n' "$EDITED" | sed 's/^/    /'
+fi
 
 [ "$MODE" = "check" ] && { say ""; say "Check only: nothing was changed."; exit 0; }
 
@@ -145,8 +183,8 @@ if [ "$MODE" = "update" ]; then
   fetch; say ""; say "DONE. Restart CCP4i2 to use the updated copy."; exit 0
 fi
 
-running() { pgrep -f "ccp4i2/bin/browser.py" >/dev/null 2>&1; }
-running && stop "CCP4i2 is open. Quit it, then run this again."
+running() { pgrep -f "ccp4i2/bin/browser.py" >/dev/null 2>&1 || pgrep -f "$INSTALLED/" >/dev/null 2>&1; }
+running && stop "CCP4i2 is open, or one of its jobs is still running. Quit CCP4i2 and wait for jobs to finish, then run this again."
 [ -w "$(dirname "$INSTALLED")" ] || stop "This account cannot change $(dirname "$INSTALLED") (common on university-managed Macs). The stand-alone tools still work without installing; see the notes."
 
 # --- undo --------------------------------------------------------------------
@@ -160,10 +198,19 @@ fi
 [ "$MODE" = "install" ] || stop "Unknown word '$MODE'. Use: check, update, undo, or nothing."
 
 # --- install -----------------------------------------------------------------
+[ -n "$BRANCH" ] || stop "This CCP4i2 is version $HAVE. The fixes exist for 2.4 to 2.7 only, so nothing is installed. Please send the lines above back."
 case "$HAVE" in
-  $WANT|$WANT.*) ;;
-  *) stop "This CCP4i2 is version $HAVE and the fixes are built on $WANT.x, so they are not installed. Please send the lines above back." ;;
+  2.7*|2.6.3*) ;;
+  *) say ""; say "NOTE: this CCP4i2 ($HAVE) is older than the 2.6.3 the fixes for CCP4 9 are built on."
+     say "It is safer to update CCP4 first (CCP4 Update Manager) and run this again. You can still go on:"
+     say "the self-test at the end puts the original back if the new copy cannot be loaded." ;;
 esac
+if [ -f "$WC/VERSION" ]; then
+  WCV=$(tr -d ' v\r\n' < "$WC/VERSION")
+  case "$HAVE/$WCV" in 2.7*/2.7*|2.[456]*/2.6*) ;; *) [ "$FIXED" = "yes" ] || stop "The working copy at $WC is for CCP4i2 $WCV but this CCP4 has $HAVE (was CCP4 upgraded?). Rename or remove $WC and run this again to download the right one." ;; esac
+fi
+FREE=$(df -k "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')
+[ -n "$FREE" ] && [ "$FREE" -lt 2500000 ] && stop "Less than 2.5 GB is free on the disk; the download and the kept original need about 2 GB."
 
 say ""
 say "This will: download the repository (about 800 MB), copy the project database to"
@@ -210,3 +257,6 @@ say "Try it on a copy of a project first."
 say "  Edit the code:      in $REPO (restart CCP4i2 to see a change)"
 say "  Get newer fixes:    bash $REPO/bin/install-fixes.sh update"
 say "  Go back:            bash $REPO/bin/install-fixes.sh undo"
+say "  What changed and how to use it:   $REPO/FIXES.md"
+say "Before updating CCP4 itself, run the 'undo' line first, then install again afterwards:"
+say "a CCP4 update replaces files in this folder."

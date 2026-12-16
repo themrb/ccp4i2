@@ -103,12 +103,16 @@ class aimless(CPluginScript):
                 if low < high:
                     low, high = high, low
                 s = "RESOLUTION LOW %f HIGH %f" % (low, high)
-        elif r1.isSet():
-            # only the first (left-hand, low resolution) value is set
-            s = "RESOLUTION LOW %f" % float(r1)
         else:
-            # only the second (right-hand, high resolution) value is set
-            s = "RESOLUTION HIGH %f" % float(r2)
+            # Only one box filled. A resolution limit below 10 A is a high-resolution
+            # limit and one of 10 A or more is a low-resolution limit, whichever box it
+            # was typed in: the other reading would throw away nearly all of the data.
+            value = float(r1) if r1.isSet() else float(r2)
+            if value >= 10.0:
+                s = "RESOLUTION LOW %f" % value
+            else:
+                s = "RESOLUTION HIGH %f" % value
+            print("Resolution: single value %s given, used as the %s resolution limit" % (value, "low" if value >= 10.0 else "high"))
 
         #print "s",s
         return s
