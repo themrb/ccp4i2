@@ -541,7 +541,8 @@ class refmac_i2(CPluginScript):
             elif self.container.controlParameters.RES_MIN.isSet() and not self.container.controlParameters.RES_MAX.isSet():
                 self.appendCommandScript("REFI RESO %s 999"%(str(self.container.controlParameters.RES_MIN)))
             elif not self.container.controlParameters.RES_MIN.isSet() and self.container.controlParameters.RES_MAX.isSet():
-                self.appendCommandScript("REFI RESO 0 %s"%(str(self.container.controlParameters.RES_MAX)))
+                # only the high resolution limit (dmin) given: a single value is the high limit
+                self.appendCommandScript("REFI RESO %s"%(str(self.container.controlParameters.RES_MAX)))
         elif self.container.controlParameters.RESOLUTION.isSet():   # RESOLUTION is not used by the refinement pipeline, but is used by the bucaneer pipeline
             self.appendCommandScript("REFI RESO %s"%(str(self.container.controlParameters.RESOLUTION)))
 
