@@ -68,7 +68,36 @@ class prosmart_refmac(CPluginScript):
 #            self.executeFirstRefmac(withWeight)
 #        return CPluginScript.SUCCEEDED
 
+    def findModelNotices(self):
+        # Things in the input model that change what the refinement does without any error
+        # (see utils/refine_checks.py). They are printed and shown at the top of the report.
+        self.modelNotices = []
+        try:
+            from utils import refine_checks
+            inputData = self.container.inputData
+            controlParameters = self.container.controlParameters
+            dictionaryPaths = []
+            if inputData.DICT_LIST.isSet():
+                dictionaryPaths = [str(item.fullPath) for item in inputData.DICT_LIST if item.isSet()]
+            self.modelNotices = refine_checks.modelNotices(str(inputData.XYZIN.fullPath),
+                                                           dictionaryPaths=dictionaryPaths,
+                                                           makeLink=bool(controlParameters.MAKE_LINK),
+                                                           exitOnNewLigand=bool(controlParameters.MAKE_NEW_LIGAND_EXIT))
+            for notice in self.modelNotices:
+                print('Note on the input model: ' + notice)
+        except Exception:
+            print('The checks on the input model could not be made')
+            print(traceback.format_exc(), flush=True)
+
+    def addModelNotices(self):
+        # self.xmlroot is cleared and rebuilt as Refmac runs, so the notices are put back before each save
+        for node in self.xmlroot.findall('ModelNotice'):
+            self.xmlroot.remove(node)
+        for notice in getattr(self, 'modelNotices', []):
+            etree.SubElement(self.xmlroot, 'ModelNotice').text = notice
+
     def startProcess(self, processId):
+        self.findModelNotices()
         try:
            # A failed ProSMART or Platonyzer job stops the pipeline here: Refmac is not run
            # without the restraints that were asked for. Returning FAILED makes
@@ -212,6 +241,7 @@ class prosmart_refmac(CPluginScript):
 
     def saveXml(self):
         # Save the xml if it has grown
+        self.addModelNotices()
         newXml = etree.tostring(self.xmlroot,pretty_print=True)
         if len(newXml) > self.xmlLength:
            tmpFileName = self.pipelinexmlfile+'_tmp'
@@ -290,6 +320,7 @@ class prosmart_refmac(CPluginScript):
                 shutil.copyfile(self.firstRefmac.container.outputData.PSOUT.__str__(), self.container.outputData.PSOUT.__str__())
                 self.container.outputData.PSOUT.annotation.set('Pictures of ligand prepared by refmac')
             with open(self.makeFileName('PROGRAMXML'),'w') as programXML:
+                self.addModelNotices()
                 CCP4Utils.writeXML(programXML,etree.tostring(self.xmlroot,pretty_print=True))
             self.reportStatus(CPluginScript.UNSATISFACTORY)
 
@@ -305,6 +336,7 @@ class prosmart_refmac(CPluginScript):
               print('Failed attempt to read XML file from first Refmac')
             self.appendErrorLines(self.firstRefmac)
             try:
+              self.addModelNotices()
               newXml = etree.tostring(self.xmlroot,pretty_print=True)
               aFile = open(self.pipelinexmlfile,'w')
               CCP4Utils.writeXML(aFile,newXml)
@@ -328,6 +360,7 @@ class prosmart_refmac(CPluginScript):
             print("AAA12")
             self.addCycleXML(self.firstRefmac)
             aFile=open( self.pipelinexmlfile,'w')
+            self.addModelNotices()
             CCP4Utils.writeXML(aFile, etree.tostring(self.xmlroot,pretty_print=True) )
             aFile.close()
             print("AAA13")
@@ -885,6 +918,7 @@ class prosmart_refmac(CPluginScript):
         self.addCycleXML(rtask)
         # Save the xml on every cycle
         aFile=open( self.pipelinexmlfile,'w')
+        self.addModelNotices()
         CCP4Utils.writeXML(aFile, etree.tostring(self.xmlroot,pretty_print=True) )
         aFile.close()
 
