@@ -692,6 +692,9 @@ class CProjectsManager(CObject):
         t = time.time()
         startedJobs = self._db.getRecentlyStartedJobs(after=self.lastJobStartedCheckTime)
         self.lastJobStartedCheckTime = t
+        t = time.time()
+        self._db.getRecentlyCreatedJobs(after=getattr(self, 'lastJobCreatedCheckTime', t))
+        self.lastJobCreatedCheckTime = t
         self.blockExit = False
 
     @QtCore.Slot(dict)
