@@ -46,7 +46,7 @@ def displayFile(fileroot, parent, filenames, text, projectid=None, jobNumber=Non
         except Exception as err:
           href = "about:blank"
     else:
-        href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename+"?jobNumber="+jobnumber
+        href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename+"?jobNumber="+jobNumber
     p.append(GenericElement('a',text,href=href))
     parent.append(p)
 
@@ -75,7 +75,7 @@ def displayFileList(fileroot, parent, items, box=True, projectid=None, jobNumber
           subJobNumber = filename.split('/')[0][4:]
           href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename.split('/')[1]+"?jobNumber="+jobNumber+"?subJobNumber="+subJobNumber
       else:
-          href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename+"?jobNumber="+jobnumber
+          href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename+"?jobNumber="+jobNumber
       p.append(GenericElement('a',text,href=href))
       nextDiv.append(p)
 

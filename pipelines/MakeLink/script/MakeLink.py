@@ -119,7 +119,7 @@ class MakeLink(CPluginScript):
              return CPluginScript.FAILED
           atoms = self.container.inputData.CHANGE_BOND_1.__str__().split(" -- ")
           if len(atoms) != 2:
-             print("Error interpreting bond: "+self.container.inputData.CHANGE_BOND_1.__str__()+" : "+str(bonds))
+             print("Error interpreting bond: "+self.container.inputData.CHANGE_BOND_1.__str__())
              return CPluginScript.FAILED
           instruct += " CHANGE BOND " + atoms[0] + " " + atoms[1] + " " + self.container.inputData.CHANGE_1_TYPE.__str__() + " 1"
 
@@ -132,7 +132,7 @@ class MakeLink(CPluginScript):
              return CPluginScript.FAILED
           atoms = self.container.inputData.CHANGE_BOND_2.__str__().split(" -- ")
           if len(atoms) != 2:
-             print("Error interpreting bond: "+self.container.inputData.CHANGE_BOND_2.__str__()+" : "+str(bonds))
+             print("Error interpreting bond: "+self.container.inputData.CHANGE_BOND_2.__str__())
              return CPluginScript.FAILED
           instruct += " CHANGE BOND " + atoms[0] + " " + atoms[1] + " " + self.container.inputData.CHANGE_2_TYPE.__str__() + " 2"
 
@@ -434,7 +434,7 @@ class MakeLink(CPluginScript):
     def pluginFinished(self, whichPlugin):
         self.completedPlugins.append(whichPlugin)
         if len(self.AcedrgLinkPlugins) == len(self.completedPlugins):
-            postProcessStaus = super(MakeLink, self).postProcess(processId=self._runningProcessId)
+            postProcessStatus = super(MakeLink, self).postProcess(processId=self._runningProcessId)
             self.reportStatus(postProcessStatus)
             
     def processOutputFiles(self):

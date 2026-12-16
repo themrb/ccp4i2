@@ -202,7 +202,7 @@ class CSeqDataFileView(CCP4Widgets.CDataFileView):
         self.model.loadFile()
         #print 'CSeqDataFile.showEditor after loadFile',repr(self.widgets['sequence'].model),self.widgets['sequence'].model
         if self.widgets['sequence'].model is None:
-          self.widgets['sequence'].setModel(model.fileContent)
+          self.widgets['sequence'].setModel(self.model.fileContent)
         self.widgets['sequence'].updateViewFromModel()
     self.widgets['sequence'].setVisible(visible)
 
@@ -2497,7 +2497,7 @@ class CAsuDataFileView(CCP4Widgets.CDataFileView):
         from Bio import SeqIO
         from Bio.Seq import Seq
         from Bio.SeqRecord import SeqRecord
-        bioversion=getBioPyVersion()
+        bioversion=self.getBioPyVersion()
         if bioversion is not None:
             if bioversion < 1.79:
                 from Bio.Alphabet import generic_protein

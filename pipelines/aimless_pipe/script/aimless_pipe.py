@@ -228,7 +228,7 @@ class aimless_pipe(CPluginScript):
             # failed in Aimless
             print("Aimless error")
             self.appendErrorReport(CPluginScript,39,str(e))
-            self.fatalError = [202, 'Aimless failed', status]
+            self.fatalError = [202, 'Aimless failed', {'finishStatus': CPluginScript.FAILED}]
             self.process_finish(CPluginScript.FAILED)
             return
 
