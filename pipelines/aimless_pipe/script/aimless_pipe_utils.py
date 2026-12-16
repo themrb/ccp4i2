@@ -40,7 +40,10 @@ def displayFile(fileroot, parent, filenames, text, projectid=None, jobNumber=Non
   if filefound:
     projectid = str(projectid)
     jobNumber = str(jobNumber)
-    if len(filename.split('/')) > 1:
+    if filename.startswith('./'):
+        # a file in this job's own folder
+        filename = filename[2:]
+    if len(filename.split('/')) > 1 and filename.startswith('job_'):
         # file is in a sub-job directory, "job_<n>/<file>"
         subJobNumber = filename.split('/')[0][4:]
         if "." in jobNumber:
