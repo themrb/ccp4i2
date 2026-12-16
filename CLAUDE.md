@@ -38,7 +38,10 @@ libraries are there). A quick syntax check after an edit:
   `<name>_report.py` draws the report, `<name>.def.xml` lists parameters.
 - The user's usual tasks: `aimless_pipe` (with `pointless`, `aimless`),
   `phaser_pipeline` / `phaser_simple`, `coot1`, `prosmart_refmac` (which runs
-  `refmac_i2`; the program is `refmacat`, Servalcat driving Refmac5).
+  the task named `refmac`, whose files are in `wrappers/refmac_i2/script/`:
+  `refmac_i2.py`, `refmac.def.xml`, `refmac_report.py`; the program is
+  `refmacat`, Servalcat driving Refmac5). File names do not always follow
+  the pattern: the Aimless input page is `CTaskaimless_pipe.py`.
 - Task list: `core/CCP4TaskManager.py` and the cache `core/CachedLookups.json`.
 - Job on disk: `<project>/CCP4_JOBS/job_<n>/` with `input_params.xml`,
   `params.xml`, `program.xml` (what the report is drawn from), `log.txt`,
@@ -82,8 +85,11 @@ for good". The cause was not found. Work through it in this order:
 3. Check whether it happens for a finished job opened fresh, only while a job
    is running, or only at the moment a job finishes. The running report is
    redrawn from `program.xml` as it grows; the final report replaces it.
-4. The job folder's `report.html` can be opened in a normal browser. If the
-   graphs draw there, the data is fine and the fault is in the embedded view.
+4. The job folder's `report.html` can be opened in a normal browser, but only
+   while CCP4i2 is running: the page loads its scripts and data from
+   CCP4i2's local web server (`http://127.0.0.1:<port>/...`, the port is in
+   the page source and can change between sessions). If the graphs draw
+   there, the data is fine and the fault is in the embedded view.
 
 ## Sending a problem back
 

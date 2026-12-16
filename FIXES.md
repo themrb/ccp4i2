@@ -42,7 +42,15 @@ from one to the next, which shows at a glance when a round made things worse.
 running it (it appears in the job list after about five seconds):
 
     i2run prosmart_refmac --projectName PROJECT --prefill \
-        --XYZIN fileUse=-1.XYZOUT --F_SIGF fileUse=3.HKLOUT --NCYCLES 10
+        --XYZIN fileUse=-1.XYZOUT --F_SIGF fileUse=3.HKLOUT \
+        --FREERFLAG fileUse=3.FREEROUT --NCYCLES 10
+
+Here job 3 is the data reduction job: `HKLOUT` is its merged data and
+`FREEROUT` its free-R set. Leave `--FREERFLAG` out and the job runs but
+reports no R-free. `i2run` is CCP4's own launcher (on the PATH after the
+`ccp4.setup-sh` line) and runs this copy; do not use the `i2run` inside
+`~/ccp4i2-fixes/bin`. A project name with a space in it does not survive
+`i2run`.
 
 `fileUse=JOB.PARAM` takes a file from job number JOB; negative numbers count
 back from the newest job. `i2run TASK --help` lists a task's parameters.
@@ -77,7 +85,7 @@ Coot 1
 - The report lists what was registered, or says nothing was saved.
 
 Phaser
-- New task "Split an antibody Fab" (bioinformatics list) writes variable and
+- New task "Split an antibody Fab at the elbow" (bioinformatics list) writes variable and
   constant halves to use as two search models.
 - A notice in the report when a whole Fab was used as one search model.
 - A run with no solution ends as "unsatisfactory" instead of crashing.
@@ -86,11 +94,14 @@ Phaser
 Refmac
 - "Notes on the input model" at the top of the report (the `refine_checks`
   items above).
-- Advanced Options: "Add LINK records for metal ions that have none" (on).
-  Metal ions with no LINK record are otherwise refined without distance
-  restraints. The note names each ion that was linked. Untick to stop it.
-- Rigid body: "split Fabs at the elbow automatically" makes one rigid group
-  per Fab half and one per other chain.
+- Restraints tab, under "Advanced Options": "Add LINK records for metal ions
+  that have none, so that they are restrained" (on; hidden when "Detect and
+  apply covalent linkages" is ticked). Metal ions with no LINK record are
+  otherwise refined without distance restraints. The note names each ion
+  that was linked. Untick to stop it.
+- Parameterisation tab, rigid body: "Antibody Fabs: split each at the elbow
+  into two rigid bodies automatically" makes one rigid group per Fab half
+  and one per other chain; the group table is then not used.
 - A failed run shows the program's own error and the end of its log.
 - Custom resolution: a high limit alone works; a low limit alone is refused
   with a message.

@@ -104,7 +104,14 @@ class CWebPage(QtWebEngineWidgets.QWebEnginePage):
         print('CWebPage: the report page render process stopped', status, exitCode)
         if again:
             self._renderRestarts.append(now)
-            QtCore.QTimer.singleShot(500, lambda: self.triggerAction(QtWebEngineWidgets.QWebEnginePage.Reload))
+            QtCore.QTimer.singleShot(500, self.reloadAfterRenderStop)
+
+    def reloadAfterRenderStop(self):
+        try:
+            self.triggerAction(QtWebEngineWidgets.QWebEnginePage.Reload)
+        except RuntimeError:
+            # the page was closed in the meantime
+            pass
 
     def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID):
         # Warnings and errors from report pages are kept in the report view log
