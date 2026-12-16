@@ -8,8 +8,10 @@ once a second and runs them itself, exactly as if Run had been pressed there,
 so the job list and report in the window stay live. If no CCP4i2 window is
 open, nothing will run the job; this command says so after a short wait.
 
-A job is prepared either in the window (create the task, fill it in, do not
-press Run) or from the command line with "i2run ... --prefill".
+Meant for jobs prepared from the command line with "i2run ... --prefill",
+which saves the values and records the input files. A job filled in by hand
+in the window should be started with its own Run button: Run also saves what
+is on screen and records the input files, which this command does not do.
 
 --wait   stay until the job ends and print how it ended.
 
