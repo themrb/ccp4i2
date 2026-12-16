@@ -63,9 +63,9 @@ Reports are web pages shown in Qt WebEngine (`qtgui/CCP4WebView.py`,
 `qtgui/CCP4ProjectViewer.py` class `CReportView`); graphs are drawn by
 JavaScript in `docs/report_files/0.1.0/` (`mosflmApp.js`, `ccp4Graphing.js`,
 jQuery Flot) from data fetched from CCP4i2's own local web server
-(`qtcore/CCP4HTTPServerThread.py`). The user reported in February 2026, on
-macOS Tahoe, that Refmac report graphics "briefly pop up but then disappear
-for good". The cause was not found. Work through it in this order:
+(`qtcore/CCP4HTTPServerThread.py`). A known problem on macOS: the graphics in a
+Refmac report can appear for a moment and then vanish for the rest of the
+session. The cause was not found. Work through it in this order:
 
 1. `~/.CCP4I2/logs/report_view.log` now records JavaScript warnings and
    errors from report pages, and every time a page's render process stops
