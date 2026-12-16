@@ -45,7 +45,9 @@ class prosmart_refmac(CPluginScript):
     PURGESEARCHLIST =  [[ 'refmac%*/hklout.mtz', 0, "hklout" ], [ 'refmac%*/hklout.mtz', 7, "hklout" ], [ '*%*/ANOMFPHIOUT.mtz', 1, "ANOMFPHIOUT" ], [ '*%*/DIFANOMFPHIOUT.mtz', 1, "DIFANOMFPHIOUT" ]]
 
 
-    ERROR_CODES = { 101 : { 'description' : 'Error copying data file from final job to pipeline directory' }
+    ERROR_CODES = { 101 : { 'description' : 'Error copying data file from final job to pipeline directory' },
+                    204 : { 'description' : 'Adding waters with Coot failed' },
+                    205 : { 'description' : 'Adding waters with Coot did not produce a model' },
                     }
 
     def __init__(self, *args, **kws):
@@ -54,6 +56,8 @@ class prosmart_refmac(CPluginScript):
         self.refmacMonitors = {}
         self.xmlroot = etree.Element("RefmacOptimiseWeight")
         self.xmlroot2 = etree.Element("RefmacOptimiseWeight")
+        # Set when ProSMART or Platonyzer fails, so that the pipeline stops before Refmac
+        self.restraintJobFailed = False
 
 #    def startProcess(self, processId):
 #        if self.container.prosmartProtein.TOGGLE:
@@ -66,9 +70,13 @@ class prosmart_refmac(CPluginScript):
 
     def startProcess(self, processId):
         try:
-           self.executeProsmartProtein()
-           self.executeProsmartNucleicAcid()
-           self.executePlatonyzer()
+           # A failed ProSMART or Platonyzer job stops the pipeline here: Refmac is not run
+           # without the restraints that were asked for. Returning FAILED makes
+           # CPluginScript.process report the failed status.
+           for executeRestraintJob in (self.executeProsmartProtein, self.executeProsmartNucleicAcid, self.executePlatonyzer):
+              rv = executeRestraintJob()
+              if rv == CPluginScript.FAILED or self.restraintJobFailed:
+                 return CPluginScript.FAILED
            self.executeFirstRefmac()
         except:
            self.reportStatus(CPluginScript.FAILED)
@@ -94,13 +102,14 @@ class prosmart_refmac(CPluginScript):
               self.prosmart_protein.container.controlParameters.KEYWORDS = self.container.prosmartProtein.KEYWORDS
            self.connectSignal(self.prosmart_protein,'finished',self.prosmartProteinFinished)
            self.prosmart_protein.waitForFinished = -1
-           self.prosmart_protein.process()
+           return self.prosmart_protein.process()
 
     @QtCore.Slot(dict)
     def prosmartProteinFinished(self, statusDict):
         status = statusDict['finishStatus']
         if status == CPluginScript.FAILED:
-            self.reportStatus(status)
+            # startProcess sees this, stops the pipeline and the failed status is reported from there
+            self.restraintJobFailed = True
             return
 
     def executeProsmartNucleicAcid(self):
@@ -123,13 +132,14 @@ class prosmart_refmac(CPluginScript):
               self.prosmart_nucleicacid.container.controlParameters.KEYWORDS = self.container.prosmartNucleicAcid.KEYWORDS
            self.connectSignal(self.prosmart_nucleicacid,'finished',self.prosmartNucleicAcidFinished)
            self.prosmart_nucleicacid.waitForFinished = -1
-           self.prosmart_nucleicacid.process()
+           return self.prosmart_nucleicacid.process()
 
     @QtCore.Slot(dict)
     def prosmartNucleicAcidFinished(self, statusDict):
         status = statusDict['finishStatus']
         if status == CPluginScript.FAILED:
-            self.reportStatus(status)
+            # startProcess sees this, stops the pipeline and the failed status is reported from there
+            self.restraintJobFailed = True
             return
 
     def executePlatonyzer(self):
@@ -140,13 +150,14 @@ class prosmart_refmac(CPluginScript):
           self.platonyzer.container.controlParameters.RM_VDW = self.container.platonyzer.RM_VDW
           self.connectSignal(self.platonyzer,'finished',self.platonyzerFinished)
           self.platonyzer.waitForFinished = -1
-          self.platonyzer.process()
+          return self.platonyzer.process()
 
     @QtCore.Slot(dict)
     def platonyzerFinished(self, statusDict):
         status = statusDict['finishStatus']
         if status == CPluginScript.FAILED:
-            self.reportStatus(status)
+            # startProcess sees this, stops the pipeline and the failed status is reported from there
+            self.restraintJobFailed = True
             return
 
     def executeFirstRefmac(self, withWeight=-1):
@@ -249,6 +260,9 @@ class prosmart_refmac(CPluginScript):
 
         if inputCoordinates is not None:
             result.container.inputData.XYZIN.set(inputCoordinates)
+            # This is the run after adding waters: the model already carries refined B-factors,
+            # so they are not reset a second time.
+            result.container.controlParameters.BFACSETUSE.set(False)
             if ncyc > 0:
                 result.container.controlParameters.NCYCLES.set(ncyc)
         return result
@@ -289,6 +303,7 @@ class prosmart_refmac(CPluginScript):
               if len(refmacXML) == 1: self.xmlroot.append(refmacXML[0])
             except:
               print('Failed attempt to read XML file from first Refmac')
+            self.appendErrorLines(self.firstRefmac)
             try:
               newXml = etree.tostring(self.xmlroot,pretty_print=True)
               aFile = open(self.pipelinexmlfile,'w')
@@ -340,6 +355,29 @@ class prosmart_refmac(CPluginScript):
                      self.finishUp(self.firstRefmac)
         print('done prosmart_refmac.firstRefmacFinished')
         return
+
+    def appendErrorLines(self, refmacJob, nLines=10):
+        # Copy the last few non-empty lines of a failed Refmac job's log into ErrorLine nodes,
+        # which the report shows under "Refmac reported errors"
+        try:
+            # First what the wrapper itself said (e.g. a job stopped before Refmac was started) ...
+            logLines = []
+            for report in getattr(refmacJob.errorReport, '_reports', []):
+                details = report.get('details', None)
+                if isinstance(details, str) and len(details.strip()) > 0:
+                    logLines.extend([line.rstrip() for line in details.splitlines() if len(line.strip()) > 0])
+            # ... then the end of the Refmac log, if there is one
+            logPath = refmacJob.makeFileName('LOG')
+            if os.path.isfile(logPath):
+                with open(logPath, 'r', errors='replace') as logFile:
+                    logLines.extend([line.rstrip() for line in logFile if len(line.strip()) > 0][-nLines:])
+            for line in logLines:
+                # characters that are not allowed in XML are dropped
+                text = ''.join(c for c in line if c == '\t' or ' ' <= c <= '\ud7ff' or '\ue000' <= c <= '\ufffd')
+                etree.SubElement(self.xmlroot, "ErrorLine").text = text
+        except Exception:
+            print('Failed attempt to copy the end of the Refmac log into the report')
+            print(traceback.format_exc(), flush=True)
 
     def makeCootPlugin(self):
          # FIXME - This is all nonsense - needs to consider best task, etc... *NOT* just firstRefmaca?
@@ -399,19 +437,23 @@ class prosmart_refmac(CPluginScript):
         return newSuggestions
 
     def checkFinishStatus( self,statusDict,failedErrCode,outputFile = None,noFileErrCode= None):
+        # Returns FAILED (after reporting it) if the sub-job failed or its output file is missing
         if len(statusDict)>0 and statusDict['finishStatus'] == CPluginScript.FAILED:
             self.appendErrorReport(failedErrCode)
             self.reportStatus(statusDict['finishStatus'])
+            return CPluginScript.FAILED
         if outputFile is not None and not outputFile.exists():
             self.appendErrorReport(noFileErrCode,'Expected file: '+str(outputFile))
             self.reportStatus(CPluginScript.FAILED)
-        return
+            return CPluginScript.FAILED
+        return CPluginScript.SUCCEEDED
 
     @QtCore.Slot(dict)
     def cootFinished(self, statusDict={}):
         import functools
         # Check coot status and start refmac
-        self.checkFinishStatus(statusDict=statusDict,failedErrCode=204, outputFile= self.cootPlugin.container.outputData.XYZOUT,noFileErrCode=205)
+        if self.checkFinishStatus(statusDict=statusDict,failedErrCode=204, outputFile= self.cootPlugin.container.outputData.XYZOUT,noFileErrCode=205) == CPluginScript.FAILED:
+            return
         try:
           if self.container.controlParameters.ADD_WATERS:
             aFile = open(self.pipelinexmlfile,'r')
@@ -427,6 +469,8 @@ class prosmart_refmac(CPluginScript):
             postRefmacCoot = etree.Element("CootAddWaters")
             postRefmacCoot.text = "Coot added "+nwaters+" waters"
             oldXml.append(postRefmacCoot)
+            # Also kept in self.xmlroot, which is what the final program.xml is written from
+            etree.SubElement(self.xmlroot,"CootAddWaters").text = postRefmacCoot.text
             aFile = open(self.pipelinexmlfile+'_tmpcoot','w')
             CCP4Utils.writeXML(aFile,etree.tostring(oldXml,pretty_print=True))
             aFile.close()
@@ -445,22 +489,36 @@ class prosmart_refmac(CPluginScript):
         except Exception as e:
           print('Exception in prosmart_refmac.cootFinished:')
           print(traceback.format_exc(), flush=True)
-          self.appendErrorReport(CPluginScript,39,str(e))
+          self.appendErrorReport(39,str(e))
+          self.reportStatus(CPluginScript.FAILED)
 
     @QtCore.Slot('CPluginScript',dict)
     def postCootRefmacFinished(self, refmacJob, statusDict={}):
-        self.handleXmlChanged(refmacJob.makeFileName(format='PROGRAMXML'))
-
         import os
+        import copy
         self.fileSystemWatcher = None
         if statusDict['finishStatus'] == CPluginScript.FAILED:
             #This gets done in the firstRefmac.reportStatus() - Liz
             self.reportStatus(CPluginScript.FAILED)
             return
         else:
+            # self.xmlroot is what finishUp writes as the final program.xml. It holds the first
+            # refinement (RefmacWeight) and the CootAddWaters note, and they are kept: only the
+            # RefmacInProgress node is replaced, by the cycles of this run after adding waters
+            # (previously the whole tree was cleared here, losing the first refinement).
+            try:
+                refmacXML = CCP4Utils.openFileToEtree(refmacJob.makeFileName(format='PROGRAMXML')).xpath('//REFMAC')
+                if len(refmacXML) == 1:
+                    for inProgressNode in self.xmlroot.findall("RefmacInProgress"):
+                        self.xmlroot.remove(inProgressNode)
+                    refmacXML[0].tag = "RefmacInProgress"
+                    self.xmlroot.insert(0, refmacXML[0])
+            except Exception:
+                print('Failed attempt to read XML file from Refmac after adding waters')
+                print(traceback.format_exc(), flush=True)
             self.addCycleXML(refmacJob,"refmacPostCoot")
-            newXml = etree.tostring(self.xmlroot,pretty_print=True)
-            refmacPostCoot = self.xmlroot.xpath("refmacPostCoot")
+            # A copy goes into the file, so that the node itself stays in self.xmlroot
+            refmacPostCoot = [copy.deepcopy(node) for node in self.xmlroot.xpath("refmacPostCoot")]
             aFile = open(self.pipelinexmlfile,'r')
             oldXml = etree.fromstring(aFile.read())
             aFile.close()

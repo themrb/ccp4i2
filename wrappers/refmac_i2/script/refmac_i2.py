@@ -42,6 +42,7 @@ class refmac_i2(CPluginScript):
                     203:  {'description': 'New library created', 'severity':CCP4ErrorHandling.SEVERITY_WARNING},
                     204:  {'description': 'Program completed without generating XMLOUT.' },
                     205:  {'description': 'Automatic rigid body groups for Fabs could not be made' },
+                    206:  {'description': 'Custom resolution limits are incomplete' },
                     }
     
     def __init__(self,*args, **kwargs):
@@ -310,9 +311,15 @@ class refmac_i2(CPluginScript):
         badResidueTuple = [tuple for tuple in badResidueSet]
         
         #Sort on the basis of a string formed by adding the chain and residue elements of the tuple
-        orderedBadResidues = sorted(badResidueTuple, key=lambda residue: residue[0]+residue[1])
+        orderedBadResidues = sorted(badResidueTuple, key=lambda residue: str(residue[0])+str(residue[1]))
         for orderedBadResidue in orderedBadResidues:
-            if len(badStretches) == 0 or badStretches[-1]['chain'] != orderedBadResidue[0] or int(orderedBadResidue[1])-int(badStretches[-1]['lastResidue']) > 1:
+            # A residue number that is not a plain integer (e.g. a mis-read column) is skipped,
+            # so that it cannot turn a successful run into a failed one.
+            try:
+                resNum = int(orderedBadResidue[1])
+            except (TypeError, ValueError):
+                continue
+            if len(badStretches) == 0 or badStretches[-1]['chain'] != orderedBadResidue[0] or resNum-int(badStretches[-1]['lastResidue']) > 1:
                 badStretch = {"chain":orderedBadResidue[0], "firstResidue":orderedBadResidue[1], "lastResidue":orderedBadResidue[1]}
                 badStretches.append(badStretch)
             else:
@@ -401,7 +408,7 @@ class refmac_i2(CPluginScript):
               else:
                 for sel0 in self.container.controlParameters.RIGID_BODY_SELECTION:
                   sel = sel0.get()
-                  if sel['groupId'] and sel['chainId'] and sel['firstRes'] and sel['lastRes']:
+                  if sel['groupId'] is not None and sel['chainId'] and sel['firstRes'] is not None and sel['lastRes'] is not None:
                       rigidText = "RIGID GROUP %s FROM %s %s TO %s %s" % (str(sel['groupId']),str(sel['firstRes']),str(sel['chainId']),str(sel['lastRes']),str(sel['chainId']))
                       self.appendCommandScript(rigidText + '\n')
            else:
@@ -491,7 +498,9 @@ class refmac_i2(CPluginScript):
             self.appendCommandScript("NCSR LOCAL")
 
 
-        if self.container.controlParameters.USE_JELLY:
+        # Jelly-body restraints do not apply to rigid body refinement (the option is hidden in
+        # that mode), so a setting inherited from a cloned jelly-body job is not sent.
+        if self.container.controlParameters.USE_JELLY and str(self.container.controlParameters.REFINEMENT_MODE) != 'RIGID':
             if self.container.controlParameters.JELLY_SIGMA.isSet():
                 self.appendCommandScript("RIDG DIST SIGM %s"%(str(self.container.controlParameters.JELLY_SIGMA)))
             else:
@@ -556,7 +565,10 @@ class refmac_i2(CPluginScript):
             if self.container.controlParameters.RES_MIN.isSet() and self.container.controlParameters.RES_MAX.isSet():
                 self.appendCommandScript("REFI RESO %s %s"%(str(self.container.controlParameters.RES_MIN),str(self.container.controlParameters.RES_MAX)))
             elif self.container.controlParameters.RES_MIN.isSet() and not self.container.controlParameters.RES_MAX.isSet():
-                self.appendCommandScript("REFI RESO %s 999"%(str(self.container.controlParameters.RES_MIN)))
+                # only the low resolution limit (dmax) given: no high limit is guessed, the job stops and says so
+                message = 'Custom resolution limits: only the low limit (dmax) is set. Give the high limit (dmin) as well, or untick the custom resolution limits.'
+                self.appendErrorReport(206, message)
+                raise RuntimeError(message)
             elif not self.container.controlParameters.RES_MIN.isSet() and self.container.controlParameters.RES_MAX.isSet():
                 # only the high resolution limit (dmin) given: a single value is the high limit
                 self.appendCommandScript("REFI RESO %s"%(str(self.container.controlParameters.RES_MAX)))

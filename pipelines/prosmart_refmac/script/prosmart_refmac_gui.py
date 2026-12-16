@@ -70,23 +70,19 @@ class Cprosmart_refmac(CCP4TaskWidget.CTaskWidget):
   #def ToggleTLSNotUsed(self):
   #return not self.container.inputData.TLSIN.isSet() and not self.container.controlParameters.AUTOTLS
 
+  # These two only decide what is shown. The "Reset all B-factors at start" tick is set
+  # once, in TLSModeChanged, when the user changes the TLS mode - not on every redraw.
   def ToggleTLSModeOn(self):
-    if str(self.container.controlParameters.TLSMODE) != 'NONE':
-        from core import CCP4Modules
-        CurrentStatus = CCP4Modules.PROJECTSMANAGER().db().getJobInfo(self._jobId,'status')
-        if CurrentStatus == "Pending":
-            self.container.controlParameters.BFACSETUSE = True
-        return True
-    return False
+    return str(self.container.controlParameters.TLSMODE) != 'NONE'
 
   def ToggleTLSModeOff(self):
-    if str(self.container.controlParameters.TLSMODE) == 'NONE':
-        from core import CCP4Modules
-        CurrentStatus = CCP4Modules.PROJECTSMANAGER().db().getJobInfo(self._jobId,'status')
-        if CurrentStatus == "Pending":
-            self.container.controlParameters.BFACSETUSE = False
-        return True
-    return False
+    return str(self.container.controlParameters.TLSMODE) == 'NONE'
+
+  @QtCore.Slot()
+  def TLSModeChanged(self):
+    # Changing the TLS mode sets the default for resetting B-factors (on with TLS, off without);
+    # the user can then change the tick and it is left alone.
+    self.container.controlParameters.BFACSETUSE.set(str(self.container.controlParameters.TLSMODE) != 'NONE')
 
   def ToggleRigidModeOn(self):
     return str(self.container.controlParameters.REFINEMENT_MODE) == 'RIGID'
@@ -300,6 +296,8 @@ class Cprosmart_refmac(CCP4TaskWidget.CTaskWidget):
     self.createLine( [ 'label', '&nbsp;to fixed value:', 'widget', 'BFACSET' ], toggle = ['BFACSETUSE', 'open', [ True ] ], appendLine=reset_bfac_tls )
     self.createLine( [ 'widget', 'TLSOUT_ADDU', 'label', 'Add TLS contribution to output B-factors (only for analysis and deposition)' ], toggleFunction=[self.ToggleTLSModeOn, ['TLSMODE']] )
     self.container.inputData.TLSIN.dataChanged.connect(self.checkAllowUndefined)
+    if self.isEditable():
+       self.container.controlParameters.TLSMODE.dataChanged.connect( self.TLSModeChanged)
     self.closeSubFrame()
     self.openSubFrame(frame=[True], toggleFunction=[self.ToggleRigidModeOn,['REFINEMENT_MODE']] )
     self.createLine( [ 'label', '<i>Not available in Rigid Body mode.</i>' ] )
@@ -851,13 +849,22 @@ class Cprosmart_refmac(CCP4TaskWidget.CTaskWidget):
             if retval == QMessageBox.Cancel:
                 invalidElements.append(self.container.inputData.FREERFLAG)
   
+      # Custom resolution limits with only the low limit (dmax) filled: the high limit (dmin) is needed too
+      if self.container.controlParameters.RES_CUSTOM and self.container.controlParameters.RES_MIN.isSet() and not self.container.controlParameters.RES_MAX.isSet():
+         invalidElements.append(self.container.controlParameters.RES_MAX)
+
       if self.container.controlParameters.REFINEMENT_MODE.isSet():
          if str(self.container.controlParameters.REFINEMENT_MODE) == 'RIGID':
-            for sel0 in self.container.controlParameters.RIGID_BODY_SELECTION:
-               sel = sel0.get()
-               if not sel['groupId'] or not sel['chainId'] or not sel['firstRes'] or not sel['lastRes']:
-                  invalidElements.append(self.container.controlParameters.RIGID_BODY_SELECTION)
+            # The table is not used when Fabs are split automatically. Residue number 0 is a valid limit.
+            if not self.container.controlParameters.RIGID_FAB_SPLIT:
+               for sel0 in self.container.controlParameters.RIGID_BODY_SELECTION:
+                  sel = sel0.get()
+                  if sel['groupId'] is None or not sel['chainId'] or sel['firstRes'] is None or sel['lastRes'] is None:
+                     invalidElements.append(self.container.controlParameters.RIGID_BODY_SELECTION)
          else:
+            # Manual weighting needs a weight
+            if str(self.container.controlParameters.WEIGHT_OPT) == 'MANUAL' and not self.container.controlParameters.WEIGHT.isSet():
+               invalidElements.append(self.container.controlParameters.WEIGHT)
             if self.container.controlParameters.OCCUPANCY_GROUPS:
                occup_groupids = []
                for sel0 in self.container.controlParameters.OCCUPANCY_SELECTION:
