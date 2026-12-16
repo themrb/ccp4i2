@@ -136,6 +136,24 @@ class refmac_i2(CPluginScript):
         else:
             return CPluginScript.SUCCEEDED
     
+    def errorLinesFromStderr(self):
+        # refmacat (Servalcat) stops before Refmac starts when, for example, a ligand has no
+        # restraint dictionary, and says why only on standard error ("Error: Provide restraint
+        # cif file(s) for XXX"). Return those lines so the failure is explained.
+        import os
+        try:
+            path = self.makeFileName('STDERR')
+            if not os.path.isfile(path): return ''
+            with open(path, 'r', errors='replace') as stream:
+                lines = [line.strip() for line in stream if line.strip().startswith('Error:')]
+            if len(lines) == 0: return ''
+            text = '\n' + '\n'.join(lines[-5:])
+            if any('Provide restraint cif file' in line for line in lines):
+                text += '\nA ligand or residue in the model has no geometry dictionary: make one (Make Ligand task) and give it as the ligand geometry file.'
+            return text
+        except Exception:
+            return ''
+
     def processOutputFiles(self):
         if hasattr(self,'logFileHandle'):
             self.logFileHandle.write("JOB TITLE SECTION\n")
@@ -188,9 +206,9 @@ class refmac_i2(CPluginScript):
                         self.container.outputData.PSOUT.annotation.set(psfileName+' from REFMAC')
                     return CPluginScript.UNSATISFACTORY
                 else:
-                    self.appendErrorReport(201,'Exit code: '+str(exitCode))
+                    self.appendErrorReport(201,'Exit code: '+str(exitCode)+self.errorLinesFromStderr())
             except:
-                self.appendErrorReport(201,'Exit code: '+str(exitCode))
+                self.appendErrorReport(201,'Exit code: '+str(exitCode)+self.errorLinesFromStderr())
             return CPluginScript.FAILED
 
         from core import CCP4XtalData
