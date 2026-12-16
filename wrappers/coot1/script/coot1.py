@@ -39,7 +39,10 @@ def coot1Candidates(env=None, system=None):
     if env.get("CCP4"):
         roots.append(Path(env["CCP4"]))
     if system == "darwin":
-        roots.extend(sorted(Path("/Applications").glob("ccp4-*"), reverse=True))
+        def versionKey(folder):
+            # ccp4-10 after ccp4-9: compare the numbers, not the text
+            return [int(part) for part in "".join(c if c.isdigit() else " " for c in folder.name).split()]
+        roots.extend(sorted(Path("/Applications").glob("ccp4-*"), key=versionKey, reverse=True))
     for root in roots:
         if system == "win32":
             candidates.append(Path(root, "..", "WinCoot1", "wincoot.bat"))

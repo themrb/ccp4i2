@@ -35,34 +35,44 @@ def metalNotice(structure, makeLink=False, restoreMetalLinks=False):
     if makeLink:
         return None
     if restoreMetalLinks:
-        added = addMetalLinks(structure.clone())
-        if not added:
-            return None
-        return ('%d metal ion(s) had no LINK record in the model, so they would have been refined without '
-                'distance restraints to the atoms around them. LINK records were added for this run '
-                '(ion: number of links): %s. To stop this, untick "Add LINK records for metal ions that '
-                'have none".' % (len(added), someOf(added, 8)))
-    model = structure[0]
-    linked = set()
-    for connection in structure.connections:
-        for partner in (connection.partner1, connection.partner2):
-            cra = model.find_cra(partner)
-            if cra.atom is not None and cra.atom.element.is_metal:
-                linked.add((cra.chain.name, str(cra.residue.seqid), cra.atom.name))
-    unlinked = []
-    for chain in model:
-        for residue in chain:
-            for atom in residue:
-                if atom.element.is_metal and (chain.name, str(residue.seqid), atom.name) not in linked:
-                    unlinked.append(residueLabel(chain, residue))
+        trial = structure.clone()
+        added = addMetalLinks(trial)
+        stillBare = unlinkedMetals(trial)
+        parts = []
+        if added:
+            parts.append('%d metal ion(s) had no LINK record in the model, so they would have been refined without '
+                         'distance restraints to the atoms around them. LINK records were added for this run '
+                         '(ion: number of links): %s. To stop this, untick "Add LINK records for metal ions that '
+                         'have none".' % (len(added), someOf(added, 8)))
+        if stillBare:
+            parts.append('%d metal ion(s) have no LINK record and no atom close enough in the same copy of the '
+                         'molecule to link to (%s), so they are refined without distance restraints.'
+                         % (len(stillBare), someOf(stillBare)))
+        return ' '.join(parts) if parts else None
+    unlinked = unlinkedMetals(structure)
     if not unlinked:
         return None
-    unlinked = sorted(set(unlinked), key=unlinked.index)
     return ('%d metal ion(s) have no LINK record in the model (%s). Distance restraints to the atoms '
             'around a metal are only added for metals that have LINK records, so these will be refined '
             'without them. To restrain them, tick "Detect and apply covalent linkages based on the '
             'current atomic coordinates", or keep the LINK records in the model.'
             % (len(unlinked), someOf(unlinked)))
+
+
+def unlinkedMetals(structure):
+    """Labels of residues holding a metal atom that has no LINK record. A metal inside a
+    larger residue (haem iron) is bonded through its dictionary and is not counted."""
+    linked = metalAtomKeys(structure)
+    labels = []
+    for chain in structure[0]:
+        for residue in chain:
+            for atom in residue:
+                if atom.element.is_metal and len(residue) == 1 and \
+                        (chain.name, str(residue.seqid), atom.name, atom.altloc) not in linked:
+                    label = residueLabel(chain, residue)
+                    if label not in labels:
+                        labels.append(label)
+    return labels
 
 
 # Longest metal-to-atom distance (Angstrom) taken as a bond to the metal
@@ -109,6 +119,9 @@ def addMetalLinks(structure):
                     cra = mark.to_cra(model)
                     other = cra.atom
                     if other is atom or other.element.is_metal or other.element.name.upper() not in METAL_PARTNERS:
+                        continue
+                    if cra.chain.name == chain.name and cra.residue.seqid == residue.seqid and cra.residue.name == residue.name:
+                        # an atom of the metal's own residue (haem iron to its nitrogens): the dictionary has that bond
                         continue
                     if cra.atom.pos.dist(atom.pos) > reach:
                         continue

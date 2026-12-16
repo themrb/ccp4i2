@@ -224,6 +224,9 @@ class aimless_pipe(CPluginScript):
                         # a single value below 10 A was a high-resolution limit (see aimless.resolutionRangeCommand),
                         # not a low limit to keep: the automatic cut-off takes its place
                         resolutionRange.start.unSet()
+                    elif resolutionRange.end.isSet() and not resolutionRange.start.isSet() and float(resolutionRange.end) >= 10.0:
+                        # a single value of 10 A or more in the second box was a low-resolution limit: keep it as one
+                        resolutionRange.start.set(float(resolutionRange.end))
                     resolutionRange.end.set(self.highrescutoff)
                 else:
                     self.aimless.container.controlParameters.copyData (\

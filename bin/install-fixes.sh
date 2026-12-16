@@ -14,6 +14,10 @@
 # Python can load the new copy, and puts the original back if it cannot.
 # CCP4i2 is all Python: there is nothing to compile. Nothing in CCP4 is deleted.
 
+# Everything is inside main, called on the last line: bash has to read the whole
+# file before any of it runs, so a cut-off download or a line this bash cannot
+# read stops the script before it has changed anything.
+main() {
 REPO_URL="${FIXES_REPO_URL:-https://github.com/themrb/ccp4i2.git}"
 # The fixes exist on two branches, chosen below from the installed version:
 BRANCH_10="fix-undefined-name-crashes"       # CCP4 10: CCP4i2 2.7.x
@@ -293,3 +297,6 @@ say "  Go back:            bash $REPO/bin/install-fixes.sh undo"
 say "  What changed and how to use it:   $REPO/FIXES.md"
 say "Before updating CCP4 itself, run the 'undo' line first, then install again afterwards:"
 say "a CCP4 update replaces files in this folder."
+}
+
+main "$@"
