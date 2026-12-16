@@ -41,6 +41,7 @@ class refmac_i2(CPluginScript):
                     202:  {'description': 'New library created but strictly required' },
                     203:  {'description': 'New library created', 'severity':CCP4ErrorHandling.SEVERITY_WARNING},
                     204:  {'description': 'Program completed without generating XMLOUT.' },
+                    205:  {'description': 'Automatic rigid body groups for Fabs could not be made' },
                     }
     
     def __init__(self,*args, **kwargs):
@@ -382,7 +383,23 @@ class refmac_i2(CPluginScript):
               if self.container.controlParameters.NCYCRIGID.isSet():
                  self.appendCommandScript("RIGID NCYCLE %s" % (str(self.container.controlParameters.NCYCRIGID)))
 
-              for sel0 in self.container.controlParameters.RIGID_BODY_SELECTION:
+              if self.container.controlParameters.RIGID_FAB_SPLIT:
+                  # One rigid body per Fab half and one per other chain, found from the model.
+                  # No fallback to the table: if no Fab is found the job stops and says so.
+                  import gemmi
+                  from utils import fab_domains
+                  fabStructure = gemmi.read_structure(str(self.inputCoordPath))
+                  fabStructure.setup_entities()
+                  if len(fab_domains.findFabs(fabStructure)[0]) == 0:
+                      message = 'No antibody Fab was found in the input model, so automatic Fab rigid body groups cannot be made. Untick the option or define the groups in the table.'
+                      self.appendErrorReport(205, message)
+                      raise RuntimeError(message)
+                  for line in fab_domains.describe(fabStructure):
+                      print('Automatic rigid body groups: ' + line)
+                  for groupId, chainId, firstRes, lastRes, note in fab_domains.rigidGroups(fabStructure):
+                      self.appendCommandScript("RIGID GROUP %s FROM %s %s TO %s %s\n" % (groupId, firstRes, chainId, lastRes, chainId))
+              else:
+                for sel0 in self.container.controlParameters.RIGID_BODY_SELECTION:
                   sel = sel0.get()
                   if sel['groupId'] and sel['chainId'] and sel['firstRes'] and sel['lastRes']:
                       rigidText = "RIGID GROUP %s FROM %s %s TO %s %s" % (str(sel['groupId']),str(sel['firstRes']),str(sel['chainId']),str(sel['lastRes']),str(sel['chainId']))

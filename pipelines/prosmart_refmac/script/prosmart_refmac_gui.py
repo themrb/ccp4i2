@@ -316,6 +316,7 @@ class Cprosmart_refmac(CCP4TaskWidget.CTaskWidget):
     
     self.createLine( [ 'subtitle', 'Rigid body groups'] )
     self.openSubFrame(frame=[True], toggleFunction=[self.ToggleRigidModeOn,['REFINEMENT_MODE']] )
+    self.createLine( [ 'widget', 'RIGID_FAB_SPLIT', 'label', 'Antibody Fabs: split each at the elbow into two rigid bodies automatically (the table below is then not used)' ] )
     self.createLine( [ 'widget', 'RIGID_BODY_SELECTION' ] )
     self.closeSubFrame()
     self.getWidget('RIGID_BODY_SELECTION').setMinimumHeight(200)
