@@ -27,24 +27,25 @@ def displayFile(fileroot, parent, filenames, text, projectid=None, jobNumber=Non
   if fileroot == None:
       fileroot = ""
   
-  if fileroot != None:
-    # prpend fileroot on list
-    #print 'fileroot', fileroot
-    fnames = []
-    for filename in filenames:
-      os.path.isfile(fileroot+filename)
+  # take the first candidate that exists, no link if none does
+  for filename in filenames:
+    if os.path.isfile(fileroot+filename):
       filefound = True
       break
 
+  if filefound and (projectid is None or jobNumber is None):
+    # cannot make a link without the project and job
+    filefound = False
+
   if filefound:
+    projectid = str(projectid)
+    jobNumber = str(jobNumber)
     if len(filename.split('/')) > 1:
+        # file is in a sub-job directory, "job_<n>/<file>"
         subJobNumber = filename.split('/')[0][4:]
-        try:
-          if "." in jobNumber:
-            jobNumber = jobNumber.split(".")[0]
-          href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename.split('/')[1]+"?jobNumber="+jobNumber+"?subJobNumber="+subJobNumber
-        except Exception as err:
-          href = "about:blank"
+        if "." in jobNumber:
+          jobNumber = jobNumber.split(".")[0]
+        href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+'/'.join(filename.split('/')[1:])+"?jobNumber="+jobNumber+"?subJobNumber="+subJobNumber
     else:
         href = "/database/?getProjectJobFile?projectId="+projectid+"?fileName="+filename+"?jobNumber="+jobNumber
     p.append(GenericElement('a',text,href=href))

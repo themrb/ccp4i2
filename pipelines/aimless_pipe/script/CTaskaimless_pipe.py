@@ -99,9 +99,12 @@ class CTaskaimless_pipe(CCP4TaskWidget.CTaskWidget):
                         toggle=['CHOOSE_MODE', 'open', ['SOLUTION_NO']] )
         self.createLine( ['widget', 'CHOOSE_SPACEGROUP'], appendLine=line_choose,
                         toggle=['CHOOSE_MODE', 'open', ['SPACEGROUP','REINDEX_SPACE']] )
+        self.createLine( ['widget', 'CHOOSE_LAUEGROUP'], appendLine=line_choose,
+                        toggle=['CHOOSE_MODE', 'open', ['LAUEGROUP']] )
+        # the reindex operator is only used with 'Specify spacegroup and optionally reindex'
         self.createLine( ['Use reindex operator ', \
                           'widget', 'REINDEX_OPERATOR'],
-                         toggle=['MODE', 'open', ['CHOOSE']] )
+                         toggleFunction=[self.showReindexOperator, ['MODE', 'CHOOSE_MODE']] )
 
         #self.createLine( ['subtitle','<i>Optional input data</i>',
         #                  'Reference data and existing FreeR sets, if any'])
@@ -1036,6 +1039,16 @@ class CTaskaimless_pipe(CCP4TaskWidget.CTaskWidget):
     def refdataNeeded(self):
         
         if self.container.controlParameters.MODE == 'MATCH':
+            return True
+
+        return False
+
+    # -------------------------------------------------------------
+    def showReindexOperator(self):
+        # the reindex operator is only used by Pointless when the
+        # space group is specified ('REINDEX_SPACE')
+        if self.container.controlParameters.MODE == 'CHOOSE' and \
+               self.container.controlParameters.CHOOSE_MODE == 'REINDEX_SPACE':
             return True
 
         return False

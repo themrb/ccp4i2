@@ -115,7 +115,7 @@ class EstimatesofResolution:
       elif nodata[0]:
         sr += ", estimate undetermined from CC(1/2), insufficient data"
       else:
-        sr += reslimit[0]+"&#197;"+" from CC(1/2) > "+\
+        sr += ", "+reslimit[0]+"&#197;"+" from CC(1/2) > "+\
               str(self.thresholdCC)
       sr +=  ", "+reslimit[1]+"&#197; from I/&#963; >"+\
              self.thresholdIovsd
@@ -598,8 +598,10 @@ class aimless_report(Report):
         self.referenceGraphReso(referenceDiv)
 
   # - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  def moreGraphs(self, parent=None):
-    ''' all graphs and scatterplots etc '''
+  def moreGraphs(self, parent=None, aimlessjob='job_2'):
+    ''' all graphs and scatterplots etc
+    aimlessjob  sub-job directory of the (final) Aimless run, when called
+                from a pipeline report '''
     othergraphDiv = parent.addDiv(style="width:48%;float:left;text-align:center;margin:0px; padding:0px; ")
     othergraphDiv.addText(text='Other merging statistics graphs',style='font-weight:bold; font-size:130%;')
     othergraphDiv.append('<br/>')
@@ -614,7 +616,7 @@ class aimless_report(Report):
     self.aimlessScatterPlots(scatterplotDiv)
 
     displayFile(self.fileroot, scatterplotDiv,
-                ['job_2/ROGUES.log', './ROGUES.log', './ROGUES'],
+                [aimlessjob+'/ROGUES.log', './ROGUES.log', './ROGUES'],
                 'Show list of outliers', self.projectId, self.jobNumber)
 
   # - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -923,9 +925,9 @@ class aimless_report(Report):
          ["DelAnom CC(1/2)", "AnomalousCChalf",''],
          ["Mid-Slope of Anom Probability", "AnomalousNPslope",'']]
 
-    for label, tag, tip in taglist:
-      self.AddToTable(datasetresultnodes=self.datasetresultnodes, \
-                      table=table, label=label, tag=tag, tip=tip)
+      for label, tag, tip in taglist:
+        self.AddToTable(datasetresultnodes=self.datasetresultnodes, \
+                        table=table, label=label, tag=tag, tip=tip)
 
     if len(self.xmlnode.findall("AnomalousStatus"))>0:
       parent.append(self.xmlnode.findall("AnomalousStatus")[0].text)
@@ -1057,7 +1059,7 @@ class aimless_report(Report):
       # First 2 or 3 will be Overall
       noverall = 2
       # Thresholds will be the same for each dataset, but are stored separately
-      if len(reslimitnodes[0].findall(".//*[@type='CChalf']"))>0:
+      if reslimitnodes[0].get('type') == 'CChalf':
         thresholdCC = reslimitnodes[0].findall("Threshold")[0].text
       try:
           thresholdIovsd = reslimitnodes[1].findall("Threshold")[0].text
@@ -1066,7 +1068,7 @@ class aimless_report(Report):
       # May be 3rd Overall one for different threshold
       thresholdIovsd2 = None
       try:
-        if reslimitnodes[2].findall("Direction")[0].text == "Overall" and len(reslimitnodes[2].findall(".//*[@type='I/sd"))>0:
+        if reslimitnodes[2].findall("Direction")[0].text == "Overall" and reslimitnodes[2].get('type') == 'I/sd':
           noverall = 3
           thresholdIovsd2 = reslimitnodes[2].findall("Threshold")[0].text
       except:

@@ -429,7 +429,11 @@ class aimless_pipe_report(Report):
     if haveAimlessReport:
       nextgraphsDiv = parent.addDiv(style="border-width: 1px; border-color: black; clear:both; margin:0px; padding:0px;")
       nextfold = nextgraphsDiv.addFold(label='Other merging graphs', brief='Merging', initiallyOpen=True)
-      self.aimlessreport.moreGraphs(nextfold)
+      # list of outliers is from the final Aimless run, cf displayLogFiles
+      aimlessjob = 'job_2'
+      if self.twoaimless:
+        aimlessjob = 'job_'+"{:1d}".format(3+self.numberofdatasets)
+      self.aimlessreport.moreGraphs(nextfold, aimlessjob=aimlessjob)
 
       if not self.merged:
         sdDiv = parent.addDiv(style="border-width: 1px; border-color: black; clear:both; margin:0px; padding:0px;")

@@ -103,12 +103,12 @@ class aimless(CPluginScript):
                 if low < high:
                     low, high = high, low
                 s = "RESOLUTION LOW %f HIGH %f" % (low, high)
+        elif r1.isSet():
+            # only the first (left-hand, low resolution) value is set
+            s = "RESOLUTION LOW %f" % float(r1)
         else:
-            if not r1.isSet():
-                high = r2            
-            if not r2.isSet():
-                high = r1
-            s = "RESOLUTION HIGH %f" % high
+            # only the second (right-hand, high resolution) value is set
+            s = "RESOLUTION HIGH %f" % float(r2)
 
         #print "s",s
         return s
@@ -197,7 +197,7 @@ class aimless(CPluginScript):
             self.appendCommandScript("REJECT EMAX %f" % par.OUTLIER_EMAX)
 
         s = "REJECT "
-        if par.OUTLIER_COMBINE.isSet():
+        if par.OUTLIER_COMBINE:
             s += "COMBINE "
         else:
             s += "SEPARATE "
@@ -473,7 +473,7 @@ class aimless(CPluginScript):
             if mode == 'MERGED':
                 # Merged files are HKLOUT[_dname], but not "_unmerged"
                 for file in glob.glob(os.path.join(self.getWorkDirectory(),str(out.HKLOUT_BASENAME)+"*.mtz")):
-                    if not 'unmerged' in file:
+                    if not 'unmerged' in os.path.basename(file):
                         nOutFiles += 1
                         outfilesOK = True
                         out.MTZMERGEDOUT.append(file)
@@ -483,7 +483,7 @@ class aimless(CPluginScript):
                         #print("Work directory", self.getWorkDirectory())
             elif mode == 'UNMERGED':
                 for file in glob.glob(os.path.join(self.getWorkDirectory(),str(out.HKLOUT_BASENAME)+"*.mtz")):
-                    if 'unmerged' in file:
+                    if 'unmerged' in os.path.basename(file):
                         nOutFiles += 1
                         out.MTZUNMERGEDOUT.append(file)
             elif mode == 'SP_MERGED':
@@ -493,7 +493,7 @@ class aimless(CPluginScript):
                         out.SPMERGEDOUT.append(file)
             elif mode == 'SP_UNMERGED':
                 for file in glob.glob(os.path.join(self.getWorkDirectory(),str(out.HKLOUT_BASENAME)+"*.sca")):
-                    if 'unmerged' in file:
+                    if 'unmerged' in os.path.basename(file):
                         nOutFiles += 1
                         out.SPUNMERGEDOUT.append(file)
             elif mode == 'NONE':
