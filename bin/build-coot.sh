@@ -2,7 +2,7 @@
 # Build the current Coot 1 from source on a Mac, into your home folder, for the
 # CCP4i2 "Coot 1" task to use in place of the older Coot that CCP4 ships.
 #
-#   bash ~/ccp4i2-fixes/bin/build-coot.sh           build (first time: long)
+#   bash ~/ccp4i2-fixes/bin/build-coot.sh           walks through it, asking before each step
 #   bash ~/ccp4i2-fixes/bin/build-coot.sh check     look only, change nothing
 #   bash ~/ccp4i2-fixes/bin/build-coot.sh rebuild   after editing ~/coot-src
 #   bash ~/ccp4i2-fixes/bin/build-coot.sh undo      CCP4i2 goes back to CCP4's Coot
@@ -50,56 +50,113 @@ fi
 [ "$(uname -s)" = Darwin ] || [ -n "$COOT_BUILD_ANY_OS" ] || stop "this script is for macOS."
 
 # --- what is here -----------------------------------------------------------
-BREW="$(command -v brew || true)"
-[ -n "$BREW" ] || for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  [ -x "$b" ] && BREW="$b" && break
-done
-HAVE_CLT=yes
-xcode-select -p >/dev/null 2>&1 || HAVE_CLT=no
 ARCH="$(uname -m)"
-FREE_GB="$(df -g "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
+ask() {   # ask "question" -> true for yes
+  printf '%s [y/N] ' "$1"
+  { read ANSWER < /dev/tty; } 2>/dev/null || read ANSWER || ANSWER=n
+  case "$ANSWER" in y|Y|yes|YES|Yes) return 0;; *) return 1;; esac
+}
+pause() { printf '%s' "$1"; { read ANSWER < /dev/tty; } 2>/dev/null || read ANSWER || true; }
+look() {
+  BREW="$(command -v brew || true)"
+  [ -n "$BREW" ] || for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    [ -x "$b" ] && BREW="$b" && break
+  done
+  HAVE_CLT=yes
+  xcode-select -p >/dev/null 2>&1 || HAVE_CLT=no
+  FREE_GB="$(df -g "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
+  LOW_SPACE=no
+  [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt 15 ] 2>/dev/null && LOW_SPACE=yes
+}
+look
+BUILT=""
+[ -x "$LAUNCHER" ] && BUILT="$("$LAUNCHER" --version 2>/dev/null | head -n 1)"
 
-say "Coot build: looking at this Mac"
+say "Newer Coot: looking at this Mac"
 say "  processor:                   $ARCH"
 say "  Apple command line tools:    $HAVE_CLT"
 say "  Homebrew:                    ${BREW:-not installed}"
 say "  free space in home (GB):     ${FREE_GB:-unknown}"
 say "  Coot source folder:          $SRC $([ -d "$SRC/.git" ] && echo '(present)' || echo '(not yet)')"
-say "  built Coot:                  $([ -x "$LAUNCHER" ] && echo "$LAUNCHER" || echo 'not yet')"
-
-PROBLEMS=0
-if [ "$HAVE_CLT" = no ]; then
-  PROBLEMS=1
-  say ""
-  say "Apple's command line tools (the compiler) are missing. Install them with:"
-  say "    xcode-select --install"
-fi
-if [ -z "$BREW" ]; then
-  PROBLEMS=1
-  say ""
-  say "Homebrew is missing. It supplies the libraries Coot is built on. Its own"
-  say "installer (from https://brew.sh) is this one line; it asks for your password:"
-  say '    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-  say "Then run this script again."
-fi
-if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt 15 ] 2>/dev/null; then
-  PROBLEMS=1
-  say ""
-  say "Less than 15 GB free. The libraries and the build need room; free some space first."
-fi
-if [ "$ARCH" != arm64 ]; then
-  say ""
-  say "Note: this is an Intel Mac. Homebrew has ready-made Coot libraries for Apple"
-  say "Silicon only, so here it would compile them all itself, which takes hours."
-fi
+say "  Coot built here:             $([ -x "$LAUNCHER" ] && echo "$LAUNCHER ${BUILT:+($BUILT)}" || echo 'not yet')"
 
 if [ "$MODE" = check ]; then
   say ""
-  [ "$PROBLEMS" = 0 ] && say "Check finished: ready to build. Nothing was changed." \
-                      || say "Check finished: see above for what is needed first. Nothing was changed."
+  [ "$HAVE_CLT" = no ] && say "Needed first: Apple's command line tools (the compiler)."
+  [ -z "$BREW" ]       && say "Needed first: Homebrew, which supplies the libraries Coot is built on."
+  [ "$LOW_SPACE" = yes ] && say "Needed first: at least 15 GB of free space."
+  [ "$ARCH" != arm64 ] && say "Note: an Intel Mac. Homebrew would compile Coot's libraries itself here, which takes hours."
+  say "Check finished. Nothing was changed. Without 'check' this script walks through each step."
   exit 0
 fi
-[ "$PROBLEMS" = 0 ] || stop "see above for what is needed first. Nothing was changed."
+
+if [ "$MODE" = build ] && [ -x "$LAUNCHER" ] && [ -z "$COOT_BUILD_AGAIN" ]; then
+  say ""
+  say "A Coot built here is already switched on, so there is nothing to do."
+  say "After editing $SRC:  bash $0 rebuild"
+  exit 0
+fi
+
+if [ "$MODE" = build ]; then
+  say ""
+  say "CCP4 ships an older Coot 1. The current release fixes several problems on"
+  say "the Mac (a hang on first use after logging in on macOS Tahoe, a file window"
+  say "that takes minutes to list files, dragging that does not work in rigid body"
+  say "fit). This builds the current Coot in your home folder and has CCP4i2 use"
+  say "it. CCP4 itself is not changed, and one command switches back."
+  say ""
+  say "It takes three things, and you are asked before each one:"
+  say "  1. Apple's command line tools (the compiler)      $([ "$HAVE_CLT" = yes ] && echo 'already here' || echo 'to install')"
+  say "  2. Homebrew, for the libraries Coot is built on   $([ -n "$BREW" ] && echo 'already here' || echo 'to install')"
+  say "  3. Downloading the libraries and compiling Coot   several GB; a good part of an hour"
+  if [ "$ARCH" != arm64 ]; then
+    say ""
+    say "This is an Intel Mac. Homebrew has ready-made Coot libraries for Apple Silicon"
+    say "only, so step 3 would compile every library here and take several hours."
+  fi
+  say ""
+  ask "Build the newer Coot now?" || { say "Skipped. Nothing was changed. To do it later:  bash $0"; exit 0; }
+
+  [ "$LOW_SPACE" = yes ] && stop "less than 15 GB is free. Free some space, then run:  bash $0"
+
+  # 1. the compiler
+  while [ "$HAVE_CLT" = no ]; do
+    say ""
+    say "Step 1: Apple's command line tools."
+    say "A window from Apple will open; click Install there and wait for it to finish"
+    say "(it can take 10 minutes or more)."
+    ask "Open that window now?" || { say "Stopped here. Nothing else was changed. To continue later:  bash $0"; exit 0; }
+    xcode-select --install >/dev/null 2>&1 || true
+    pause "Press Return here when Apple's installer says it has finished... "
+    look
+    [ "$HAVE_CLT" = no ] && say "The command line tools are still not found."
+  done
+
+  # 2. Homebrew
+  while [ -z "$BREW" ]; do
+    say ""
+    say "Step 2: Homebrew (https://brew.sh)."
+    say "Its own installer will run here. It asks for your Mac password (nothing"
+    say "shows as you type it) and to press Return once. It installs into"
+    say "$([ "$ARCH" = arm64 ] && echo /opt/homebrew || echo /usr/local) and changes nothing in CCP4."
+    ask "Run Homebrew's installer now?" || { say "Stopped here. To continue later:  bash $0"; exit 0; }
+    HBSCRIPT="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" \
+      || { say "Could not download Homebrew's installer (is the network up?)."; HBSCRIPT=""; }
+    if [ -n "$HBSCRIPT" ]; then
+      if ( : < /dev/tty ) 2>/dev/null; then /bin/bash -c "$HBSCRIPT" < /dev/tty; else /bin/bash -c "$HBSCRIPT"; fi \
+        || say "Homebrew's installer reported a problem (its own messages are above)."
+    fi
+    look
+    [ -z "$BREW" ] && say "Homebrew is still not found."
+  done
+  say ""
+  say "Step 3: the libraries, the Coot source and the compile. No more questions"
+  say "from here; you can leave it running. Each part is named as it starts."
+else
+  # rebuild: nothing is installed for you; say what is missing and stop
+  [ "$HAVE_CLT" = yes ] || stop "Apple's command line tools are missing. Run 'bash $0' to be walked through it."
+  [ -n "$BREW" ]        || stop "Homebrew is missing. Run 'bash $0' to be walked through it."
+fi
 
 mkdir -p "$LOGDIR" || stop "cannot create $LOGDIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -108,10 +165,22 @@ JOBS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
 # run a step, keeping its output in the log; on failure show the end of it
 step() {
-  local title="$1"; shift
+  local title="$1" pid started waited=0; shift
   say "- $title"
   { echo; echo "===== $title"; echo "+ $*"; } >> "$LOG"
-  if ! "$@" >> "$LOG" 2>&1; then
+  started=$(date +%s)
+  "$@" >> "$LOG" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep "${COOT_TICK:-5}"
+    waited=$(( $(date +%s) - started ))
+    # a sign of life every two minutes on the long steps
+    if [ "$waited" -ge "${COOT_QUIET:-120}" ] && kill -0 "$pid" 2>/dev/null; then
+      started=$(date +%s)
+      say "    still going: $(tail -n 1 "$LOG" | cut -c1-90)"
+    fi
+  done
+  if ! wait "$pid"; then
     say ""
     say "That step failed. The last lines of its output:"
     tail -n 25 "$LOG" | sed 's/^/    /'
@@ -124,14 +193,6 @@ step() {
 }
 
 if [ "$MODE" = build ]; then
-  say ""
-  say "This will: install Coot's libraries with Homebrew (several GB, downloads),"
-  say "fetch the Coot source into $SRC, and compile it into $PREFIX."
-  say "Expect the compile to take a good part of an hour. CCP4 is not touched."
-  printf 'Go ahead? [y/N] '
-  { read ANSWER < /dev/tty; } 2>/dev/null || read ANSWER
-  case "$ANSWER" in y|Y|yes|YES) ;; *) say "Nothing was changed."; exit 0;; esac
-
   step "Homebrew: add the crystallography tap" "$BREW" tap brewsci/bio
   DEPS="$("$BREW" deps --include-build "$FORMULA" 2>>"$LOG")"
   [ -n "$DEPS" ] || stop "Homebrew gave no list of libraries for Coot (brew deps $FORMULA). Log: $LOG"

@@ -295,11 +295,23 @@ say "  Edit the code:      in $REPO (restart CCP4i2 to see a change)"
 say "  Get newer fixes:    bash $REPO/bin/install-fixes.sh update"
 say "  Go back:            bash $REPO/bin/install-fixes.sh undo"
 say "  What changed and how to use it:   $REPO/FIXES.md"
-say "  Optional, separate and long: build the current Coot 1 from source"
-say "  (needs Homebrew; look first with 'check'):"
-say "                      bash $REPO/bin/build-coot.sh check"
 say "Before updating CCP4 itself, run the 'undo' line first, then install again afterwards:"
 say "a CCP4 update replaces files in this folder."
+
+# Second part, separate from the first: a newer Coot. Whatever happens in it,
+# the CCP4i2 fixes above are installed and stay installed.
+if [ "$(uname -s)" = Darwin ] && [ -f "$REPO/bin/build-coot.sh" ] && [ -z "$FIXES_SKIP_COOT" ]; then
+  say ""
+  say "------------------------------------------------------------------"
+  say "Second part: a newer Coot 1 (you are asked before anything is done)"
+  say "------------------------------------------------------------------"
+  bash "$REPO/bin/build-coot.sh" || {
+    say ""
+    say "The newer Coot was not set up (see above). The CCP4i2 fixes ARE installed"
+    say "and work with the Coot you already have. To try the Coot part again:"
+    say "    bash $REPO/bin/build-coot.sh"
+  }
+fi
 }
 
 main "$@"
