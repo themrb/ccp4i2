@@ -274,6 +274,13 @@ See the "Generate a Free R set" task in the "Data reduction" section.</toolTip>
                 <className>CAtomRefmacSelectionList</className>
                 <qualifiers/>
             </content>
+            <content id="RIGID_FAB_SPLIT">
+                <className>CBoolean</className>
+                <qualifiers>
+                    <default>False</default>
+                    <toolTip>Find antibody Fabs in the model and refine the variable and constant halves of each as separate rigid bodies, with every other chain as one body. The group table is not used.</toolTip>
+                </qualifiers>
+            </content>
             <content id="OCCUPANCY_REFINEMENT">
                <className>CBoolean</className>
                <qualifiers>
