@@ -34,7 +34,10 @@ about once a second.
     ccp4-python ~/ccp4i2-fixes/bin/i2status.py jobs    PROJECT [--last N]
     ccp4-python ~/ccp4i2-fixes/bin/i2status.py files   PROJECT JOBNUMBER
     ccp4-python ~/ccp4i2-fixes/bin/i2status.py watch   PROJECT
+    ccp4-python ~/ccp4i2-fixes/bin/i2status.py progress PROJECT [--last N]
 
+`progress` lists the jobs that recorded R-factors with the change in R-free
+from one to the next, which shows at a glance when a round made things worse.
 `i2status` only reads. To prepare a job for the user to check, without
 running it (it appears in the job list after about five seconds):
 

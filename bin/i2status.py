@@ -10,12 +10,15 @@ step with i2run. It only reads; it never writes to the database.
     ccp4-python i2status.py jobs    PROJECT [--last N] [--all]
     ccp4-python i2status.py files   PROJECT JOBNUMBER
     ccp4-python i2status.py watch   PROJECT [--seconds S]
+    ccp4-python i2status.py progress PROJECT [--last N]
 
 projects  list projects, most recently used first
 jobs      list jobs in a project (top-level jobs unless --all)
 files     list the input and output files of one job, with full paths
 watch     print a line whenever a job in the project is created or changes
           status, until interrupted (or for S seconds)
+progress  list the jobs that recorded R-factors (refinement, molecular
+          replacement), with the change in R-free from one to the next
 
 Starting a step that appears in the open window (it polls the database once a
 second) uses the existing i2run command with the same project name, e.g.
@@ -154,6 +157,45 @@ def filePath(connection, project, fileRow):
     return os.path.join(jobDirectory(project, owner['JobNumber']), fileRow['Filename'])
 
 
+def progress(connection, projectName, last=None):
+    project = getProject(connection, projectName)
+    try:
+        rows = connection.execute(
+            'SELECT Jobs.JobNumber, Jobs.TaskName, Jobs.Status, Jobs.FinishTime, Jobs.CreationTime, KeyTypes.KeyTypeName, JobKeyValues.Value '
+            'FROM JobKeyValues JOIN Jobs ON Jobs.JobID = JobKeyValues.JobID JOIN KeyTypes ON KeyTypes.KeyTypeID = JobKeyValues.KeyTypeID '
+            "WHERE Jobs.ProjectID = ? AND Jobs.ParentJobID IS NULL AND KeyTypes.KeyTypeName IN ('RFactor', 'RFree')",
+            (project['ProjectID'],)).fetchall()
+    except sqlite3.OperationalError as e:
+        sys.exit('This database does not hold R-factors in the expected tables (%s)' % e)
+    jobs = {}
+    for row in rows:
+        job = jobs.setdefault(row['JobNumber'], {'number': row['JobNumber'], 'task': row['TaskName'], 'status': row['Status'],
+                                                 'when': row['FinishTime'] or row['CreationTime']})
+        job[row['KeyTypeName']] = row['Value']
+    ordered = sorted(jobs.values(), key=lambda job: numberKey(job['number']))
+    if last:
+        ordered = ordered[-last:]
+    if not ordered:
+        print('No job in this project has recorded R-factors yet')
+        return
+    print('%-6s %-18s %-12s %7s %7s %7s %9s  %s' % ('job', 'task', 'status', 'R', 'R-free', 'gap', 'R-free', 'finished'))
+    print('%-6s %-18s %-12s %7s %7s %7s %9s' % ('', '', '', '', '', '', 'change'))
+    previous = None
+    for job in ordered:
+        r, rfree = job.get('RFactor'), job.get('RFree')
+        gap = '%.3f' % (rfree - r) if r is not None and rfree is not None else '-'
+        change = '%+.3f' % (rfree - previous) if rfree is not None and previous is not None else '-'
+        print('%-6s %-18s %-12s %7s %7s %7s %9s  %s' % (job['number'], job['task'][:18], statusText(job['status']),
+                                                       '%.3f' % r if r is not None else '-',
+                                                       '%.3f' % rfree if rfree is not None else '-', gap, change, when(job['when'])))
+        if rfree is not None:
+            previous = rfree
+    best = [job for job in ordered if job.get('RFree') is not None]
+    if best:
+        lowest = min(best, key=lambda job: job['RFree'])
+        print('Lowest R-free: %.3f in job %s' % (lowest['RFree'], lowest['number']))
+
+
 def watch(connection, projectName, seconds=None, interval=1.0, out=sys.stdout):
     project = getProject(connection, projectName)
     seen = dict((row['JobNumber'], row['Status']) for row in jobRows(connection, project))
@@ -188,6 +230,9 @@ def main(argv=None):
     watcher = commands.add_parser('watch')
     watcher.add_argument('project')
     watcher.add_argument('--seconds', type=float, default=None)
+    progressParser = commands.add_parser('progress')
+    progressParser.add_argument('project')
+    progressParser.add_argument('--last', type=int, default=None)
     args = parser.parse_args(argv)
 
     connection = connect(args.db or defaultDatabase())
@@ -197,6 +242,8 @@ def main(argv=None):
         listJobs(connection, args.project, last=args.last, everything=args.all)
     elif args.command == 'files':
         listFiles(connection, args.project, args.jobnumber)
+    elif args.command == 'progress':
+        progress(connection, args.project, last=args.last)
     elif args.command == 'watch':
         watch(connection, args.project, seconds=args.seconds)
     return 0
