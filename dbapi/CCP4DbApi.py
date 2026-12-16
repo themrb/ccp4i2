@@ -5231,8 +5231,13 @@ TaskTitle TEXT );''')
       # Jobs prepared (Pending or Queued) by another process, such as "i2run --prefill",
       # are announced here so that an open project window adds them to its job list.
       # Jobs created by this process have already been announced by createJob().
-      args = (str(after),str(JOB_STATUS_PENDING),str(JOB_STATUS_QUEUED))
-      self.execute('SELECT JobId,ProjectId,ParentJobId FROM Jobs WHERE creationtime> ? AND (STATUS= ? OR STATUS= ?) ORDER BY creationtime',args)
+      # Looks back a minute before 'after', so a job whose row was committed just after a check
+      # is not missed (jobs already announced are skipped below), and leaves out jobs less than
+      # five seconds old, so that the other process has time to set values and record input files
+      # before the job list reads them.
+      import time
+      args = (str(after-60.0),str(time.time()-5.0),str(JOB_STATUS_PENDING),str(JOB_STATUS_QUEUED))
+      self.execute('SELECT JobId,ProjectId,ParentJobId FROM Jobs WHERE creationtime> ? AND creationtime< ? AND (STATUS= ? OR STATUS= ?) ORDER BY creationtime',args)
       createdJobs = self.fetchAll2PyList((UUIDTYPE,UUIDTYPE,UUIDTYPE))
       announced = self.__dict__.setdefault('_jobsAnnounced', set())
       newJobs = []

@@ -64,7 +64,11 @@ def waitForJob(path, jobId, patience=20.0, interval=1.0, limit=None):
     last = None
     warned = False
     while True:
-        status = connection.execute('SELECT Status FROM Jobs WHERE JobID = ?', (jobId,)).fetchone()['Status']
+        row = connection.execute('SELECT Status FROM Jobs WHERE JobID = ?', (jobId,)).fetchone()
+        if row is None:
+            print('The job is no longer in the database (deleted)')
+            return last
+        status = row['Status']
         if status != last:
             print(i2status.statusText(status))
             sys.stdout.flush()

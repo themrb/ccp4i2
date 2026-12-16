@@ -127,7 +127,7 @@ def listFiles(connection, projectName, jobNumber):
         sys.exit('No job %s in project %s' % (jobNumber, projectName))
     print(formatJob(job))
     print('folder: ' + jobDirectory(project, job['JobNumber']))
-    made = connection.execute('SELECT * FROM Files WHERE JobID = ? ORDER BY JobParamName', (job['JobID'],)).fetchall()
+    made = connection.execute('SELECT * FROM Files WHERE JobID = ? AND (PathFlag IS NULL OR PathFlag != 2) ORDER BY JobParamName', (job['JobID'],)).fetchall()
     print('\noutput files:')
     for row in made:
         print('  %-22s %s' % (row['JobParamName'] or '?', filePath(connection, project, row)))
