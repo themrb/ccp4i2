@@ -136,16 +136,30 @@ class refmac_i2(CPluginScript):
         else:
             return CPluginScript.SUCCEEDED
     
+    def handleProcessFailed(self, processId=None, exitStatus=None, exitCode=None):
+        # Called by CPluginScript.postProcess when the program exits with an error,
+        # before the failed status is reported (processOutputFiles is not run then).
+        try:
+            if hasattr(self, 'errFileHandle'): self.errFileHandle.flush()
+        except Exception:
+            pass
+        text = self.errorLinesFromStderr()
+        if len(text) > 0:
+            self.appendErrorReport(201, text.strip())
+
     def errorLinesFromStderr(self):
         # refmacat (Servalcat) stops before Refmac starts when, for example, a ligand has no
         # restraint dictionary, and says why only on standard error ("Error: Provide restraint
         # cif file(s) for XXX"). Return those lines so the failure is explained.
         import os
         try:
-            path = self.makeFileName('STDERR')
-            if not os.path.isfile(path): return ''
-            with open(path, 'r', errors='replace') as stream:
-                lines = [line.strip() for line in stream if line.strip().startswith('Error:')]
+            # The program's standard error is written beside the log as log_err.txt
+            # (handleReadyReadStandardOutput); stderr.txt is read as well in case it is used.
+            lines = []
+            for path in (os.path.splitext(self.makeFileName('LOG'))[0] + '_err.txt', self.makeFileName('STDERR')):
+                if not os.path.isfile(path): continue
+                with open(path, 'r', errors='replace') as stream:
+                    lines.extend([line.strip() for line in stream if line.strip().startswith('Error:')])
             if len(lines) == 0: return ''
             text = '\n' + '\n'.join(lines[-5:])
             if any('Provide restraint cif file' in line for line in lines):

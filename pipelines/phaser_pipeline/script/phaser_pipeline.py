@@ -293,11 +293,11 @@ class phaser_pipeline(CPluginScript):
             self.reportStatus(CPluginScript.FAILED)
 
     def checkSolutionsFound(self, statusDict, failedErrCode):
-        # Returns False when the status has been reported here (Phaser failed, or ran but found no solution)
+        # Returns False when there is nothing to carry on with (Phaser failed, or ran but found no solution)
         if len(statusDict)>0 and statusDict['finishStatus'] == CPluginScript.FAILED:
             self.appendErrorReport(failedErrCode)
             self.appendXML(self.phaserPlugin.makeFileName('PROGRAMXML'),'PhaserMrResults')
-            self.reportStatus(statusDict['finishStatus'])
+            # process() reports the status (failed or interrupted) from the Phaser job's return value: once
             return False
         self.appendXML(self.phaserPlugin.makeFileName('PROGRAMXML'),'PhaserMrResults')
         solutionsFoundNodes = self.xmlroot.xpath('//solutionsFound')
