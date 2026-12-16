@@ -172,7 +172,7 @@ say "Working copy:         $( [ -d "$WC" ] && echo "$WC" || echo "not downloaded
 say "git available:        $( havegit && echo yes || echo no )"
 say "Project database:     $( [ -f "$DB" ] && echo "$DB" || echo "not found at $DB" )"
 say "Can write there:      $( [ -w "$(dirname "$INSTALLED")" ] && echo yes || echo "not without the Mac login password - the installer will ask" )"
-COOT=$(ls "$CCP4DIR"/bin/coot-1 "$CCP4DIR"/libexec/coot-1 "$CCP4DIR"/coot_py3/bin/coot-1 /opt/homebrew/bin/coot 2>/dev/null | tr '\n' ' ')
+COOT=$(ls "$HOME"/coot-build/bin/coot-1 "$CCP4DIR"/bin/coot-1 "$CCP4DIR"/libexec/coot-1 "$CCP4DIR"/coot_py3/bin/coot-1 /opt/homebrew/bin/coot 2>/dev/null | tr '\n' ' ')
 say "Coot 1 found at:      ${COOT:-nowhere looked}"
 say "Computer:             $(uname -sm)"
 BASE="$INSTALLED"; [ -d "$ORIGINAL" ] && BASE="$ORIGINAL"
@@ -295,6 +295,9 @@ say "  Edit the code:      in $REPO (restart CCP4i2 to see a change)"
 say "  Get newer fixes:    bash $REPO/bin/install-fixes.sh update"
 say "  Go back:            bash $REPO/bin/install-fixes.sh undo"
 say "  What changed and how to use it:   $REPO/FIXES.md"
+say "  Optional, separate and long: build the current Coot 1 from source"
+say "  (needs Homebrew; look first with 'check'):"
+say "                      bash $REPO/bin/build-coot.sh check"
 say "Before updating CCP4 itself, run the 'undo' line first, then install again afterwards:"
 say "a CCP4 update replaces files in this folder."
 }
