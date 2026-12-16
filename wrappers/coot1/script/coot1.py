@@ -40,14 +40,14 @@ class coot1(CPluginScript):
         script = ["import coot"]
         if inputData.FPHIIN_LIST.isSet():
             for path in inputData.FPHIIN_LIST:
-                script.append(f"coot.read_mtz(r'{path}', 'F', 'PHI', '', False, False)")
+                script.append(f"coot.read_mtz({str(path)!r}, 'F', 'PHI', '', False, False)")
         if inputData.DELFPHIIN_LIST.isSet():
             for path in inputData.DELFPHIIN_LIST:
-                script.append(f"coot.read_mtz(r'{path}', 'F', 'PHI', '', False, True)")
+                script.append(f"coot.read_mtz({str(path)!r}, 'F', 'PHI', '', False, True)")
         if inputData.DELFPHIINANOM_LIST.isSet():
             for path in inputData.DELFPHIINANOM_LIST:
                 script.append(
-                    f"imap = coot.read_mtz(r'{path}', 'F', 'PHI', '', False, True)"
+                    f"imap = coot.read_mtz({str(path)!r}, 'F', 'PHI', '', False, True)"
                 )
                 script.append("coot.set_map_colour(imap, 0.75, 0.9, 0.75)")
         scriptPath = Path(self.getWorkDirectory(), "coot_script.py")
@@ -60,16 +60,24 @@ class coot1(CPluginScript):
     def processOutputFiles(self):
         xyzout = self.container.outputData.XYZOUT
         workDir = Path(self.getWorkDirectory())
-        index = 0
+        found = []
         for pattern, contentFlag in [
             ("*.cif", CPdbDataFile.CONTENT_FLAG_MMCIF),
             ("*.pdb", CPdbDataFile.CONTENT_FLAG_PDB),
         ]:
             for path in workDir.glob(pattern):
-                xyzout[index].setFullPath(str(path))
-                xyzout[index].annotation.set(f"Coot output: {path.name}")
-                xyzout[index].subType.set(CPdbDataFile.SUBTYPE_MODEL)
-                xyzout[index].contentFlag.set(contentFlag)
-                index += 1
+                found.append((path.stat().st_mtime, path, contentFlag))
+        # Newest save first: follow-on tasks take the first file as their default
+        found.sort(key=lambda item: item[0], reverse=True)
+        index = 0
+        for _, path, contentFlag in found:
+            # The list has no slots when the job was not set up from a task page
+            while len(xyzout) <= index:
+                xyzout.append(xyzout.makeItem())
+            xyzout[index].setFullPath(str(path))
+            xyzout[index].annotation.set(f"Coot output: {path.name}")
+            xyzout[index].subType.set(CPdbDataFile.SUBTYPE_MODEL)
+            xyzout[index].contentFlag.set(contentFlag)
+            index += 1
         self.container.outputData.XYZOUT.set(xyzout[:index])
         return CPluginScript.SUCCEEDED
