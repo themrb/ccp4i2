@@ -274,6 +274,13 @@ See the "Generate a Free R set" task in the "Data reduction" section.</toolTip>
                 <className>CAtomRefmacSelectionList</className>
                 <qualifiers/>
             </content>
+            <content id="RESTORE_METAL_LINKS">
+                <className>CBoolean</className>
+                <qualifiers>
+                    <default>True</default>
+                    <toolTip>Metal ions are only restrained to the atoms around them when the model has LINK records for them. If a metal ion has none (for example they were lost in an earlier step), add LINK records to the atoms bound to it before refinement. Metal ions that already have LINK records are left as they are.</toolTip>
+                </qualifiers>
+            </content>
             <content id="RIGID_FAB_SPLIT">
                 <className>CBoolean</className>
                 <qualifiers>

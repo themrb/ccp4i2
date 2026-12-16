@@ -479,6 +479,7 @@ class Cprosmart_refmac(CCP4TaskWidget.CTaskWidget):
     self.openSubFrame(frame=[True], toggleFunction=[self.ToggleRigidModeOff,['REFINEMENT_MODE']])
     self.createLine( [ 'widget', 'MAKE_LINK', 'label', 'Detect and apply covalent linkages based on the current atomic coordinates' ] )
     self.createLine( [ 'widget', 'OVERRIDE_LINK', 'label', 'Ignore all LINK records in the input model' ], toggle = ['MAKE_LINK', 'open', [ True ] ] )
+    self.createLine( [ 'widget', 'RESTORE_METAL_LINKS', 'label', 'Add LINK records for metal ions that have none, so that they are restrained' ], toggle = ['MAKE_LINK', 'open', [ False ] ] )
     self.closeSubFrame()
     self.openSubFrame(frame=[True], toggleFunction=[self.ToggleRigidModeOn,['REFINEMENT_MODE']])
     self.createLine( [ 'label', '<i>Not available in Rigid Body mode.</i>' ] )

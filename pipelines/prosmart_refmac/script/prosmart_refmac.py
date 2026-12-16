@@ -82,6 +82,7 @@ class prosmart_refmac(CPluginScript):
             self.modelNotices = refine_checks.modelNotices(str(inputData.XYZIN.fullPath),
                                                            dictionaryPaths=dictionaryPaths,
                                                            makeLink=bool(controlParameters.MAKE_LINK),
+                                                           restoreMetalLinks=bool(controlParameters.RESTORE_METAL_LINKS),
                                                            exitOnNewLigand=bool(controlParameters.MAKE_NEW_LIGAND_EXIT))
             for notice in self.modelNotices:
                 print('Note on the input model: ' + notice)

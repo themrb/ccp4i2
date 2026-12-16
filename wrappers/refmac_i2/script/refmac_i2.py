@@ -123,6 +123,23 @@ class refmac_i2(CPluginScript):
                 self.inputCoordPath = str(pathlib.Path(self.inputCoordPath).with_suffix('.cif'))
             self.container.inputData.XYZIN.getSelectedAtomsPdbFile(self.inputCoordPath)
 
+        # Metal ions with no LINK record get no distance restraints from refmacat. Unless links are
+        # being detected anyway, refine a copy of the model with LINK records added for those ions.
+        # Shown in the log here and in the report ("Notes on the input model"); never silent.
+        if self.container.controlParameters.RESTORE_METAL_LINKS and not self.container.controlParameters.MAKE_LINK:
+            try:
+                from utils import refine_checks
+                suffix = pathlib.Path(self.inputCoordPath).suffix or '.pdb'
+                linkedPath = os.path.normpath(os.path.join(self.getWorkDirectory(), 'XYZIN_metal_links' + suffix))
+                addedLinks = refine_checks.writeWithMetalLinks(self.inputCoordPath, linkedPath)
+                if len(addedLinks) > 0:
+                    print('LINK records added for metal ions that had none (ion: number of links): ' + ', '.join(addedLinks))
+                    self.inputCoordPath = linkedPath
+            except Exception:
+                import traceback
+                print('Could not add LINK records for metal ions; the model is used as given')
+                print(traceback.format_exc(), flush=True)
+
         #Create DICT by merging dictionaries in DICT_LIST
         rv = self.joinDicts(self.container.outputData.DICT, self.container.inputData.DICT_LIST)
         #CPluginScript.joinDicts(self.container.inputData.DICT.fullPath.__str__(), self.container.inputData.DICT_LIST)

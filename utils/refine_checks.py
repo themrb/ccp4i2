@@ -30,10 +30,18 @@ def someOf(labels, limit=5):
     return text
 
 
-def metalNotice(structure, makeLink=False):
+def metalNotice(structure, makeLink=False, restoreMetalLinks=False):
     """Metal ions with no LINK record get no metal distance restraints."""
     if makeLink:
         return None
+    if restoreMetalLinks:
+        added = addMetalLinks(structure.clone())
+        if not added:
+            return None
+        return ('%d metal ion(s) had no LINK record in the model, so they would have been refined without '
+                'distance restraints to the atoms around them. LINK records were added for this run '
+                '(ion: number of links): %s. To stop this, untick "Add LINK records for metal ions that '
+                'have none".' % (len(added), someOf(added, 8)))
     model = structure[0]
     linked = set()
     for connection in structure.connections:
@@ -55,6 +63,86 @@ def metalNotice(structure, makeLink=False):
             'without them. To restrain them, tick "Detect and apply covalent linkages based on the '
             'current atomic coordinates", or keep the LINK records in the model.'
             % (len(unlinked), someOf(unlinked)))
+
+
+# Longest metal-to-atom distance (Angstrom) taken as a bond to the metal
+METAL_REACH = {'NA': 2.9, 'K': 3.2, 'CA': 2.9, 'SR': 3.0, 'BA': 3.2}
+METAL_REACH_DEFAULT = 2.7
+METAL_PARTNERS = ('N', 'O', 'S', 'SE', 'F', 'CL', 'BR', 'I')
+
+
+def metalAtomKeys(structure):
+    """Metal atoms that already have a LINK record."""
+    model = structure[0]
+    linked = set()
+    for connection in structure.connections:
+        for partner in (connection.partner1, connection.partner2):
+            cra = model.find_cra(partner)
+            if cra.atom is not None and cra.atom.element.is_metal:
+                linked.add((cra.chain.name, str(cra.residue.seqid), cra.atom.name, cra.atom.altloc))
+    return linked
+
+
+def addMetalLinks(structure):
+    """Add LINK records from each metal ion that has none to the atoms bound to it.
+
+    Only metals with no LINK record at all are touched, and only contacts inside the
+    same copy of the molecule (no symmetry mates). Returns one line of text per metal.
+    """
+    model = structure[0]
+    linked = metalAtomKeys(structure)
+    search = gemmi.NeighborSearch(model, structure.cell, 4.0).populate()
+    added = []
+    serial = 0
+    for chain in model:
+        for residue in chain:
+            for atom in residue:
+                if not atom.element.is_metal:
+                    continue
+                if (chain.name, str(residue.seqid), atom.name, atom.altloc) in linked:
+                    continue
+                reach = METAL_REACH.get(atom.element.name.upper(), METAL_REACH_DEFAULT)
+                count = 0
+                for mark in search.find_atoms(atom.pos, atom.altloc, radius=reach):
+                    if mark.image_idx != 0:
+                        continue
+                    cra = mark.to_cra(model)
+                    other = cra.atom
+                    if other is atom or other.element.is_metal or other.element.name.upper() not in METAL_PARTNERS:
+                        continue
+                    if cra.atom.pos.dist(atom.pos) > reach:
+                        continue
+                    connection = gemmi.Connection()
+                    serial += 1
+                    connection.name = 'metalc_i2_%d' % serial
+                    connection.type = gemmi.ConnectionType.MetalC
+                    connection.asu = gemmi.Asu.Same
+                    connection.partner1 = gemmi.AtomAddress(chain.name, residue.seqid, residue.name, atom.name, atom.altloc)
+                    connection.partner2 = gemmi.AtomAddress(cra.chain.name, cra.residue.seqid, cra.residue.name, other.name, other.altloc)
+                    connection.reported_distance = cra.atom.pos.dist(atom.pos)
+                    structure.connections.append(connection)
+                    count += 1
+                if count > 0:
+                    added.append('%s: %d' % (residueLabel(chain, residue), count))
+    return added
+
+
+def writeWithMetalLinks(pathIn, pathOut):
+    """Write a copy of the model with LINK records added for metals that have none.
+
+    The copy keeps the format of pathOut's extension (.pdb or .cif). Returns the list
+    from addMetalLinks; nothing is written when it is empty.
+    """
+    structure = gemmi.read_structure(str(pathIn))
+    if len(structure) == 0:
+        return []
+    added = addMetalLinks(structure)
+    if added:
+        if str(pathOut).lower().endswith(('.cif', '.mmcif')):
+            structure.make_mmcif_document().write_file(str(pathOut))
+        else:
+            structure.write_pdb(str(pathOut))
+    return added
 
 
 def dictionaryNames(dictionaryPaths):
@@ -134,12 +222,13 @@ def chainNameNotice(structure):
             'the full names.' % someOf(longNames))
 
 
-def modelNotices(path, dictionaryPaths=None, monomerDir=None, makeLink=False, exitOnNewLigand=True):
+def modelNotices(path, dictionaryPaths=None, monomerDir=None, makeLink=False, exitOnNewLigand=True,
+                 restoreMetalLinks=False):
     """All notices for the model at path, as a list of sentences (empty when there is nothing to say)."""
     structure = gemmi.read_structure(str(path))
     if len(structure) == 0:
         return []
-    checks = (lambda: metalNotice(structure, makeLink=makeLink),
+    checks = (lambda: metalNotice(structure, makeLink=makeLink, restoreMetalLinks=restoreMetalLinks),
               lambda: ligandNotice(structure, dictionaryPaths, monomerDir, exitOnNewLigand),
               lambda: zeroOccupancyNotice(structure),
               lambda: chainNameNotice(structure))
