@@ -19,3 +19,5 @@ class Ccoot1(CTaskWidget):
         self.createLine(["widget", "DELFPHIINANOM_LIST"])
         self.createLine(["subtitle", "Additional data"])
         self.createLine(["widget", "DICT"])
+        self.createLine(["subtitle", "Display"])
+        self.createLine(["widget", "SHOW_SYMMETRY", "label", "Show symmetry-related molecules when Coot opens"])

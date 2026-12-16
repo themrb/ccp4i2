@@ -381,6 +381,13 @@ class CLauncher(QtCore.QObject):
             projectId = CCP4Modules.PROJECTSMANAGER().db().getJobInfo(contextJobId,'projectid')
         openJob = CCP4DbUtils.COpenJob(projectId=projectId)
         openJob.createJob(taskName='coot1',contextJobId=contextJobId)
+        if contextJobId is not None and CCP4Modules.PROJECTSMANAGER().db().getJobInfo(contextJobId,'taskname') in ('prosmart_refmac','refmac_i2'):
+            # Refmac registers one model in several formats (XYZOUT, CIFFILE, CIFFILEDEP) and each
+            # was added to the list; load the first only, not the same model again. Other tasks
+            # (split Fab, several MR solutions) register different models, so their lists are kept.
+            xyzinList = openJob.container.inputData.XYZIN_LIST
+            while len(xyzinList) > 1:
+                xyzinList.pop(len(xyzinList)-1)
         if fileName is not None:
             #need to establish what sort of file we are trying to view...difficult from here since we have only a fileName
             #and a projectId

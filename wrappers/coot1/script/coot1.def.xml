@@ -65,6 +65,15 @@
                 </qualifiers>
             </content>
         </container>
+        <container id="controlParameters">
+            <content id="SHOW_SYMMETRY">
+                <className>CBoolean</className>
+                <qualifiers>
+                    <default>True</default>
+                    <toolTip>Show symmetry-related molecules when Coot opens. Coot 1 does not remember this setting between sessions started from CCP4i2.</toolTip>
+                </qualifiers>
+            </content>
+        </container>
         <container id="outputData">
             <content id="XYZOUT">
                 <className>COutputFileList</className>
