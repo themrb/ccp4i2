@@ -32,6 +32,10 @@ def coot1Candidates(env=None, system=None):
     env = environ if env is None else env
     system = platform if system is None else system
     candidates = []
+    # A Coot built on this machine with bin/build-coot.sh comes first: it was
+    # built on purpose ("build-coot.sh undo" takes it out of this list).
+    if system != "win32":
+        candidates.append(Path(env.get("HOME") or Path.home(), "coot-build", "bin", "coot-1"))
     onPath = which("coot-1", path=env.get("PATH"))
     if onPath:
         candidates.append(onPath)
