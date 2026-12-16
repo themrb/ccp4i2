@@ -101,6 +101,14 @@ Aimless
 - The automatic cut keeps a low-resolution limit you typed.
 - Report: resolution estimates, merging table and log links corrected.
 
+Reports
+- JavaScript errors from report pages, and a report page's drawing process
+  stopping, are recorded in `~/.CCP4I2/logs/report_view.log`. A page whose
+  drawing process stops is loaded again automatically.
+- `bash ~/ccp4i2-fixes/bin/i2debug.sh [--no-gpu] [--inspect]` starts CCP4i2
+  with its output saved, for diagnosing report pages that do not draw.
+  `CLAUDE.md` has the steps.
+
 ## Known limits
 
 - The Fab finder treats a T-cell receptor as a Fab and does not find Fabs in

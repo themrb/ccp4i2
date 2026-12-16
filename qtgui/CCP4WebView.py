@@ -47,6 +47,24 @@ def setGlobalSettings():
         if isAlive(window):
             window.setLoggraphFont()
 
+def reportViewLog(text):
+    # One line per event in <dot directory>/logs/report_view.log, for diagnosing report pages
+    # that fail to draw (JavaScript errors, the page's render process stopping).
+    try:
+        import time
+        from core import CCP4Utils
+        logDir = os.path.join(CCP4Utils.getDotDirectory(), 'logs')
+        if not os.path.isdir(logDir):
+            os.makedirs(logDir)
+        logPath = os.path.join(logDir, 'report_view.log')
+        if os.path.isfile(logPath) and os.path.getsize(logPath) > 1000000:
+            os.replace(logPath, logPath + '.old')
+        with open(logPath, 'a', encoding='utf-8', errors='replace') as stream:
+            stream.write(time.strftime('%Y-%m-%d %H:%M:%S ') + str(text).replace('\n', ' ')[:2000] + '\n')
+    except Exception:
+        pass
+
+
 class CWebPage(QtWebEngineWidgets.QWebEnginePage):
 
     NavigationRequest = QtCore.Signal('QUrl')
@@ -54,6 +72,13 @@ class CWebPage(QtWebEngineWidgets.QWebEnginePage):
 
     def __init__(self, parent=None):
         QtWebEngineWidgets.QWebEnginePage.__init__(self, parent)
+        # A page whose render process stops goes blank and stays blank. Record it and
+        # load the page again (at most twice a minute, so a page that always fails is left).
+        self._renderRestarts = []
+        try:
+            self.renderProcessTerminated.connect(self.handleRenderProcessTerminated)
+        except Exception:
+            pass
         #self.setLinkDelegationPolicy(QtWebEngineWidgets.QWebEnginePage.DelegateAllLinks)
         #self.setForwardUnsupportedContent(True)
         #self.settings().setAttribute(QtWebKit.QWebSettings.JavascriptEnabled ,1)
@@ -69,7 +94,25 @@ class CWebPage(QtWebEngineWidgets.QWebEnginePage):
         CCP4Modules.QTAPPLICATION().processEvents(QtCore.QEventLoop.AllEvents, 42)
         return False
 
+    def handleRenderProcessTerminated(self, status=None, exitCode=None):
+        import time
+        now = time.time()
+        self._renderRestarts = [t for t in self._renderRestarts if now - t < 60.0]
+        again = len(self._renderRestarts) < 2
+        reportViewLog('RENDER PROCESS STOPPED status=%s exitCode=%s url=%s -> %s' % (
+            status, exitCode, self.url().toString(), 'loading the page again' if again else 'not loading again (third time in a minute)'))
+        print('CWebPage: the report page render process stopped', status, exitCode)
+        if again:
+            self._renderRestarts.append(now)
+            QtCore.QTimer.singleShot(500, lambda: self.triggerAction(QtWebEngineWidgets.QWebEnginePage.Reload))
+
     def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID):
+        # Warnings and errors from report pages are kept in the report view log
+        try:
+            if 'Info' not in str(level) or os.environ.get('CCP4I2_REPORT_DEBUG'):
+                reportViewLog('JS %s %s line %s: %s' % (str(level).split('.')[-1], sourceID, lineNumber, message))
+        except Exception:
+            pass
         return
         print(" ############ JAVASCRIPT MESSAGE ########### ")
         print("lineNumber: ", lineNumber, " sourceID: ", sourceID, " message: ", message, " level",level)
