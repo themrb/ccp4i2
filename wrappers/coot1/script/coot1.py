@@ -57,6 +57,30 @@ class coot1(CPluginScript):
 
         return CPluginScript.SUCCEEDED
 
+    def postProcess(self, processId=-1, data={}):
+        # Coot is interactive, so a crash or non-zero exit can come after
+        # models were saved. Register those saves instead of dropping them.
+        try:
+            rv, exitStatus, exitCode = self.postProcessCheck(processId)
+        except Exception:
+            return super().postProcess(processId=processId, data=data)
+        if rv == CPluginScript.SUCCEEDED:
+            return super().postProcess(processId=processId, data=data)
+        try:
+            self.processOutputFiles()
+            saved = len(self.container.outputData.XYZOUT)
+        except Exception:
+            saved = 0
+        if saved > 0:
+            print(
+                f"Coot 1 exited abnormally (status {exitStatus}, code {exitCode}); "
+                f"registered {saved} model(s) saved before it stopped"
+            )
+            return self.reportStatus(CPluginScript.SUCCEEDED)
+        self.handleProcessFailed(processId, exitStatus, exitCode)
+        self.appendErrorReport(47, f"exit status and  code: {exitStatus} {exitCode}")
+        return self.reportStatus(rv)
+
     def processOutputFiles(self):
         xyzout = self.container.outputData.XYZOUT
         workDir = Path(self.getWorkDirectory())
