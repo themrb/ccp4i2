@@ -72,7 +72,7 @@ MODULE_DEFAULTS = {'molecular_replacement' : ['mrbump_basic', 'phaser_simple', '
                    'expt_phasing'          : ['crank2', 'shelx', 'phaser_EP_AUTO'],
                    'alpha_fold'            : ['ccp4mg_edit_model','mrparse','editbfac'],
                    'refinement'            : ['servalcat_pipe', 'prosmart_refmac'],
-                   'bioinformatics'        : ['ccp4mg_edit_model' , 'ccp4mg_edit_nomrbump', 'chainsaw', 'sculptor','phaser_ensembler','clustalw'],
+                   'bioinformatics'        : ['ccp4mg_edit_model' , 'ccp4mg_edit_nomrbump', 'chainsaw', 'sculptor','phaser_ensembler','split_fab','clustalw'],
                    'bigpipes'              : ['SubstituteLigand','dr_mr_modelbuild_pipeline'],
                    'model_building'        : ['modelcraft', 'coot_rebuild','coot_script_lines', 'coot_find_waters','arp_warp_classic','shelxeMR','dr_mr_modelbuild_pipeline'],
                    'validation'            : ['validate_protein', 'edstats', 'privateer', 'qtpisa'],
